@@ -1,8 +1,8 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import ProfileSelect from './pages/child/ProfileSelect';
-import TeacherLogin from './pages/teacher/TeacherLogin';
-import ManageProfiles from './pages/teacher/ManageProfiles';
-import ProtectedRoute from './components/ProtectedRoute';
+import ProfileSelect from './modules/authProfile/ProfileSelect';
+import TeacherLogin from './modules/authProfile/TeacherLogin';
+import ManageProfiles from './modules/authProfile/ManageProfiles';
+import ProtectedRoute from './modules/authProfile/ProtectedRoute';
 
 export default function App() {
   return (
