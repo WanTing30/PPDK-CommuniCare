@@ -1,3 +1,21 @@
+import { useState, useEffect } from 'react';
+import './CommunicationBoard.css';
+
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors
+} from '@dnd-kit/core';
+
+import {
+  SortableContext,
+  arrayMove,
+  horizontalListSortingStrategy
+} from '@dnd-kit/sortable';
+
 import SortableItem from './components/SortableItem';
 import { categories, symbols } from './data/symbols';
 
