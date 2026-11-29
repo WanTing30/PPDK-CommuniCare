@@ -1,4 +1,5 @@
 import SortableItem from './components/SortableItem';
+import { categories, symbols } from './data/symbols';
 
 function CommunicationBoard(){
   const [selectedCategory, setSelectedCategory] = useState('All');
