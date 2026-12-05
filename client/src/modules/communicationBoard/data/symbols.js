@@ -1,6 +1,6 @@
-const categories = ['All', 'Favourites', 'Word', 'Food', 'Daily Needs', 'Activities', 'People'];
+export const categories = ['All', 'Favourites', 'Word', 'Food', 'Daily Needs', 'Activities', 'People'];
 
-const symbols = [
+export const symbols = [
   { id: 1, name: 'Water', emoji: '💧', category: 'Food'},
   { id: 2, name: 'Apple', emoji: '🍎', category: 'Food' },
   { id: 3, name: 'Milk', emoji: '🥛', category: 'Food' },
@@ -23,3 +23,5 @@ const symbols = [
   { id: 20, name: 'Like', emoji: '❤️', category: 'Word' },
   { id: 21, name: "Don't want", emoji: '🙅', category: 'Word' },
 ];
+
+export default symbols;

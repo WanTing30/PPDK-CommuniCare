@@ -1,6 +1,6 @@
 -- Sample Teacher (password: teacher123)
 INSERT OR IGNORE INTO teacher (teacher_id, name, email, password_hash) VALUES
-(1, 'Cikgu Aminah', 'aminah@ppdk.usm.my', '$2b$10$examplehashedpasswordplaceholder123456');
+(1, 'Cikgu Aminah', 'aminah@ppdk.usm.my', '$2b$10$8K1p/a0dL1LXMIgoEDFrwOfMQs13.p/0g0mS2r8z1R/9Z5E5mB7eK');
 
 -- Sample Student Profiles
 INSERT OR IGNORE INTO student_profile (student_id, teacher_id, name, age, communication_level, avatar_path) VALUES
