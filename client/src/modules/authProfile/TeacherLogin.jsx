@@ -42,7 +42,7 @@ export default function TeacherLogin() {
         navigate('/teacher/profiles');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Something went wrong');
+      setError(err.response?.data?.message || 'Unable to connect to server. Please check your internet connection to sign in');
     } finally {
       setLoading(false);
     }
