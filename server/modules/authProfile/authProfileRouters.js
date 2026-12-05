@@ -6,13 +6,26 @@ const { verifyTeacherToken } = require('./authMiddleware');
 
 const router = express.Router();
 
-// 1. Register a New Teacher Account
+// 1. Register a New Teacher Account (with Input & Password Validation)
 router.post('/register', (req, res) => {
-  const { name, email, password } = req.body;
+  const cleanName = (req.body.name || '').trim();
+  const cleanEmail = (req.body.email || '').trim().toLowerCase();
+  const password = req.body.password || '';
+
+  if (!cleanName || !cleanEmail || !password) {
+    return res.status(400).json({ message: 'Name, email, and password are required' });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return res.status(400).json({ message: 'Please enter a valid email address' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ message: 'Password must be at least 6 characters long' });
+  }
+
   try {
     const hash = bcrypt.hashSync(password, 10);
     const stmt = db.prepare('INSERT INTO teacher (name, email, password_hash) VALUES (?, ?, ?)');
-    const info = stmt.run(name, email, hash);
+    const info = stmt.run(cleanName, cleanEmail, hash);
     res.status(201).json({ message: 'Teacher registered successfully', teacher_id: info.lastInsertRowid });
   } catch (err) {
     res.status(400).json({ message: 'Email already exists or invalid data', error: err.message });
@@ -21,9 +34,15 @@ router.post('/register', (req, res) => {
 
 // 2. Teacher Login
 router.post('/login', (req, res) => {
-  const { email, password } = req.body;
+  const cleanEmail = (req.body.email || '').trim().toLowerCase();
+  const password = req.body.password || '';
+
+  if (!cleanEmail || !password) {
+    return res.status(400).json({ message: 'Email and password are required' });
+  }
+
   try {
-    const teacher = db.prepare('SELECT * FROM teacher WHERE email = ?').get(email);
+    const teacher = db.prepare('SELECT * FROM teacher WHERE LOWER(email) = ?').get(cleanEmail);
     if (!teacher) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
@@ -35,7 +54,7 @@ router.post('/login', (req, res) => {
 
     const token = jwt.sign(
       { teacher_id: teacher.teacher_id, email: teacher.email, role: 'teacher' },
-      process.env.JWT_SECRET,
+      process.env.JWT_SECRET || 'communicare_secret_key_2026',
       { expiresIn: '8h' }
     );
 
@@ -64,7 +83,17 @@ router.get('/students', (req, res) => {
 
 // 4. Create Student Profile + Preferences (Protected - Teacher Only)
 router.post('/students', verifyTeacherToken, (req, res) => {
-  const { name, age, communication_level, avatar_path, audio_enabled, symbol_size, preferred_language } = req.body;
+  const cleanName = (req.body.name || '').trim();
+  const parsedAge = Number(req.body.age);
+  const { communication_level, avatar_path, audio_enabled, symbol_size, preferred_language } = req.body;
+
+  if (!cleanName) {
+    return res.status(400).json({ message: 'Student name is required' });
+  }
+  if (!Number.isInteger(parsedAge) || parsedAge < 1 || parsedAge > 30) {
+    return res.status(400).json({ message: 'Age must be a valid number between 1 and 30' });
+  }
+
   try {
     const createStudentTransaction = db.transaction(() => {
       const insertStudent = db.prepare(
@@ -72,8 +101,8 @@ router.post('/students', verifyTeacherToken, (req, res) => {
       );
       const studentInfo = insertStudent.run(
         req.teacher.teacher_id,
-        name,
-        age,
+        cleanName,
+        parsedAge,
         communication_level || 'Beginner',
         avatar_path || null
       );
@@ -99,31 +128,64 @@ router.post('/students', verifyTeacherToken, (req, res) => {
   }
 });
 
-// 5. Update Student Profile & Preferences (Protected - Teacher Only)
+// 5. Update Student Profile & Preferences (Atomic Transaction - Teacher Only)
 router.put('/students/:id', verifyTeacherToken, (req, res) => {
   const { id } = req.params;
-  const { name, age, communication_level, audio_enabled, symbol_size, preferred_language } = req.body;
+  const cleanName = (req.body.name || '').trim();
+  const parsedAge = Number(req.body.age);
+  const { communication_level, audio_enabled, symbol_size, preferred_language } = req.body;
+
+  if (!cleanName) {
+    return res.status(400).json({ message: 'Student name is required' });
+  }
+  if (!Number.isInteger(parsedAge) || parsedAge < 1 || parsedAge > 30) {
+    return res.status(400).json({ message: 'Age must be a valid number between 1 and 30' });
+  }
+
   try {
-    db.prepare(
-      'UPDATE student_profile SET name = ?, age = ?, communication_level = ? WHERE student_id = ?'
-    ).run(name, age, communication_level, id);
+    const updateTransaction = db.transaction(() => {
+      const info = db.prepare(
+        'UPDATE student_profile SET name = ?, age = ?, communication_level = ? WHERE student_id = ?'
+      ).run(cleanName, parsedAge, communication_level, id);
 
-    db.prepare(
-      'UPDATE communication_preference SET audio_enabled = ?, symbol_size = ?, preferred_language = ? WHERE student_id = ?'
-    ).run(audio_enabled ? 1 : 0, symbol_size, preferred_language, id);
+      if (info.changes === 0) {
+        throw new Error('NOT_FOUND');
+      }
 
+      db.prepare(
+        'UPDATE communication_preference SET audio_enabled = ?, symbol_size = ?, preferred_language = ? WHERE student_id = ?'
+      ).run(audio_enabled ? 1 : 0, symbol_size, preferred_language, id);
+    });
+
+    updateTransaction();
     res.json({ message: 'Student profile and preferences updated' });
   } catch (err) {
+    if (err.message === 'NOT_FOUND') {
+      return res.status(404).json({ message: 'Student profile not found' });
+    }
     res.status(500).json({ error: err.message });
   }
 });
 
-// 6. Delete Student Profile (Protected - Teacher Only)
+// 6. Delete Student Profile Safely (Cascading Cleanup Transaction - Teacher Only)
 router.delete('/students/:id', verifyTeacherToken, (req, res) => {
+  const studentId = req.params.id;
   try {
-    db.prepare('DELETE FROM student_profile WHERE student_id = ?').run(req.params.id);
+    const deleteTransaction = db.transaction(() => {
+      // Clean up dependent records first so foreign key constraints never fail
+      db.prepare('DELETE FROM communication_preference WHERE student_id = ?').run(studentId);
+      const info = db.prepare('DELETE FROM student_profile WHERE student_id = ?').run(studentId);
+      if (info.changes === 0) {
+        throw new Error('NOT_FOUND');
+      }
+    });
+
+    deleteTransaction();
     res.json({ message: 'Student profile deleted' });
   } catch (err) {
+    if (err.message === 'NOT_FOUND') {
+      return res.status(404).json({ message: 'Student profile not found' });
+    }
     res.status(500).json({ error: err.message });
   }
 });

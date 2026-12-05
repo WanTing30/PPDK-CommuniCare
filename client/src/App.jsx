@@ -3,7 +3,7 @@ import ProfileSelect from './modules/authProfile/ProfileSelect';
 import TeacherLogin from './modules/authProfile/TeacherLogin';
 import ManageProfiles from './modules/authProfile/ManageProfiles';
 import ProtectedRoute from './modules/authProfile/ProtectedRoute';
-import CommunicationBoard from './modules/communicationBoard/communicationBoard';
+import CommunicationBoard from './modules/communicationBoard/CommunicationBoard';
 
 export default function App() {
   return (

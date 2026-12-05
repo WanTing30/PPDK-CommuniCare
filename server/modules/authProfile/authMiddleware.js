@@ -9,7 +9,7 @@ function verifyTeacherToken(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'communicare_secret_key_2026');
     if (decoded.role !== 'teacher') {
       return res.status(403).json({ message: 'Forbidden: Teacher role required.' });
     }
