@@ -20,6 +20,9 @@ import SortableItem from './components/SortableItem';
 import { categories, symbols } from './data/symbols';
 
 function CommunicationBoard(){
+  const [activeStudent] = useState(() => {
+    return JSON.parse(localStorage.getItem('activeStudent') || 'null');
+  });
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [sentence, setSentence] = useState([]);
   const sensors = useSensors(
@@ -96,8 +99,19 @@ const handleDragEnd = (event) => {
   return (
     <div className="app">
       <header className='header'>
-        <h1>My Communication Board</h1>
-        <p>Choose a picture to express yourself</p>
+        <div className="header-content">
+          <div className="header-title">
+            <h1>My Communication Board</h1>
+            <p>Choose a picture to express yourself</p>
+          </div>
+
+          <div className="student-profile">
+            <span className="student-avatar">🧒</span>
+            <span className="student-name">
+              {activeStudent?.name || 'Student'}
+            </span>
+          </div>
+        </div>
       </header>
 
       <main className='container'>

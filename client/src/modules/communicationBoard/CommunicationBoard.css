@@ -62,13 +62,13 @@ body {
   font-size: 35px;
 }
 
-.header::after {
+/*.header::after {
   content: "⭐";
   position: absolute;
   right: 9%;
   top: 40px;
   font-size: 30px;
-}
+}*/
 
 
 
@@ -376,5 +376,57 @@ button {
 
   .sentence-item {
     font-size: 14px;
+  }
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.header-title {
+  text-align: center;
+  flex: 1;
+}
+
+.student-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.75);
+  padding: 8px 15px;
+  border-radius: 30px;
+  color: #6b5260;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+.student-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  padding: 8px 15px;
+  border-radius: 30px;
+  color: #6b5260;
+  font-weight: bold;
+}
+
+.student-avatar {
+  font-size: 28px;
+}
+
+.student-name {
+  font-size: 15px;
+}
+@media (max-width: 600px) {
+  .header-content {
+    flex-direction: column-reverse;
+  }
+
+  .header-title {
+    flex: none;
   }
 }
