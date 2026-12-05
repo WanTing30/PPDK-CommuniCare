@@ -81,7 +81,11 @@ export default function ManageProfiles() {
 
     setSubmitting(true);
     try {
-      const payload = { ...form, name: cleanName };
+      const payload = {
+        ...form,
+        name: cleanName,
+        preferred_language: 'English'
+      };
       if (editingId) {
         await axios.put(
           `http://localhost:5000/api/auth-profile/students/${editingId}`,
@@ -114,7 +118,7 @@ export default function ManageProfiles() {
       communication_level: student.communication_level || 'Beginner',
       audio_enabled: Boolean(student.audio_enabled),
       symbol_size: student.symbol_size || 'Large',
-      preferred_language: student.preferred_language || 'English'
+      preferred_language: 'English'
     });
   };
 
@@ -290,18 +294,18 @@ export default function ManageProfiles() {
 
             <div style={styles.fieldGroup}>
               <label style={styles.label}>Language</label>
-              <select
-                value={form.preferred_language}
-                onChange={(e) =>
-                  setForm({ ...form, preferred_language: e.target.value })
-                }
-                className="dash-input"
-                style={styles.select}
-              >
-                <option>English</option>
-                <option>Malay</option>
-                <option>Bilingual</option>
-              </select>
+              <input
+                type="text"
+                value="English"
+                readOnly
+                disabled
+                style={{
+                  ...styles.input,
+                  backgroundColor: '#f1f5f9',
+                  color: '#64748b',
+                  cursor: 'not-allowed'
+                }}
+              />
             </div>
 
             <div style={styles.bottomActionRow}>
@@ -391,7 +395,7 @@ export default function ManageProfiles() {
                         <span style={styles.levelBadge}>{s.communication_level}</span>
                       </td>
                       <td style={styles.td}>{s.symbol_size}</td>
-                      <td style={styles.td}>{s.preferred_language}</td>
+                      <td style={styles.td}>English</td>
                       <td style={styles.td}>
                         <span
                           style={
