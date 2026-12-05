@@ -2,8 +2,8 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 
-// Initializes SQLite database
-require('./config/db');
+// Initializes SQLite Cloud database
+require('./database');
 
 // Import Module 1 Routes
 const authProfileRoutes = require('./modules/authProfile/authProfileRouters');
