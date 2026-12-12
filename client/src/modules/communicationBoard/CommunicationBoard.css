@@ -430,3 +430,63 @@ button {
     flex: none;
   }
 }
+
+/* Small symbols */
+.symbol-card.small {
+  min-height: 110px;
+}
+
+.symbol-card.small .symbol-emoji {
+  font-size: 32px;
+}
+
+.symbol-card.small .symbol-name {
+  font-size: 13px;
+}
+
+.symbol-card.small .symbol-content {
+  min-height: 110px;
+  gap: 8px;
+}
+
+/* Medium symbols */
+.symbol-card.medium {
+  min-height: 140px;
+}
+
+.symbol-card.medium .symbol-emoji {
+  font-size: 48px;
+}
+
+.symbol-card.medium .symbol-name {
+  font-size: 17px;
+}
+
+.symbol-card.medium .symbol-content {
+  min-height: 140px;
+  gap: 12px;
+}
+
+/* Large symbols */
+.symbol-card.large {
+  min-height: 180px;
+}
+
+.symbol-card.large .symbol-emoji {
+  font-size: 65px;
+}
+
+.symbol-card.large .symbol-name {
+  font-size: 21px;
+}
+
+.symbol-card.large .symbol-content {
+  min-height: 180px;
+  gap: 14px;
+}
+
+.symbol-image {
+  width: 90px;
+  height: 90px;
+  object-fit: contain;
+}

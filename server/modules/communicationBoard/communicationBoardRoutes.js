@@ -1,0 +1,165 @@
+const express = require('express');
+const db = require('../../database');
+
+const router = express.Router();
+
+// 1. Get all communication board symbols
+router.get('/symbols', async (req, res) => {
+  try {
+    const symbols = await db.sql`
+      SELECT
+        ps.symbol_id,
+        ps.symbol_name,
+        ps.image_path,
+        ps.emoji,
+        ps.level,
+        sc.category_name
+      FROM picture_symbol ps
+      LEFT JOIN symbol_category sc
+        ON ps.category_id = sc.category_id
+      ORDER BY ps.symbol_id
+    `;
+
+    res.json(symbols);
+
+  } catch (err) {
+    console.error('Failed to fetch symbols:', err);
+
+    res.status(500).json({
+      message: 'Failed to retrieve communication symbols',
+      error: err.message
+    });
+  }
+});
+
+
+// 2. Create a communication session
+router.post('/sessions', async (req, res) => {
+  const studentId = Number(req.body.student_id);
+
+  if (!Number.isInteger(studentId) || studentId < 1) {
+    return res.status(400).json({
+      message: 'Valid student ID is required'
+    });
+  }
+
+  try {
+    const student = await db.sql`
+      SELECT student_id
+      FROM student_profile
+      WHERE student_id = ${studentId}
+    `;
+
+    if (student.length === 0) {
+      return res.status(404).json({
+        message: 'Student not found'
+      });
+    }
+
+    const result = await db.sql`
+      INSERT INTO communication_session
+        (student_id, start_time)
+      VALUES
+        (${studentId}, CURRENT_TIMESTAMP)
+      RETURNING session_id
+    `;
+
+    res.status(201).json({
+      message: 'Communication session started',
+      session_id: result[0].session_id
+    });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+// 3. Save a symbol selection
+router.post('/sessions/:id/selections', async (req, res) => {
+  const sessionId = Number(req.params.id);
+  const symbolId = Number(req.body.symbol_id);
+
+  if (
+    !Number.isInteger(sessionId) || sessionId < 1 ||
+    !Number.isInteger(symbolId) || symbolId < 1
+  ) {
+    return res.status(400).json({
+      message: 'Valid session ID and symbol ID are required'
+    });
+  }
+
+  try {
+    const session = await db.sql`
+      SELECT session_id
+      FROM communication_session
+      WHERE session_id = ${sessionId}
+        AND end_time IS NULL
+    `;
+
+    if (session.length === 0) {
+      return res.status(404).json({
+        message: 'Active session not found'
+      });
+    }
+
+    const symbol = await db.sql`
+      SELECT symbol_id
+      FROM picture_symbol
+      WHERE symbol_id = ${symbolId}
+    `;
+
+    if (symbol.length === 0) {
+      return res.status(404).json({
+        message: 'Symbol not found'
+      });
+    }
+
+    const result = await db.sql`
+      INSERT INTO symbol_selection
+        (session_id, symbol_id, is_sentence_builder)
+      VALUES
+        (${sessionId}, ${symbolId}, 1)
+      RETURNING selection_id
+    `;
+
+    res.status(201).json({
+      message: 'Symbol selection saved',
+      selection_id: result[0].selection_id
+    });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+// 4. End a communication session
+router.patch('/sessions/:id/end', async (req, res) => {
+  const sessionId = Number(req.params.id);
+
+  if (!Number.isInteger(sessionId) || sessionId < 1) {
+    return res.status(400).json({
+      message: 'Invalid session ID'
+    });
+  }
+
+  try {
+    const result = await db.sql`
+      UPDATE communication_session
+      SET end_time = CURRENT_TIMESTAMP
+      WHERE session_id = ${sessionId}
+        AND end_time IS NULL
+    `;
+
+    res.json({
+      message: 'Communication session ended'
+    });
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+module.exports = router;
