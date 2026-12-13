@@ -206,6 +206,14 @@ export default function ManageProfiles() {
             </button>
             <button
               type="button"
+              onClick={() => navigate('/teacher/library')}
+              className="dash-btn"
+              style={styles.progressBtn}
+            >
+              <span>Picture &amp; Audio Library</span>
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('/')}
               className="dash-btn"
               style={styles.childViewBtn}
