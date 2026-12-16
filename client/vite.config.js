@@ -1,6 +1,28 @@
+
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  plugins: [react()]
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+
+      manifest: {
+        name: 'PPDK CommuniCare',
+        short_name: 'CommuniCare',
+        description: 'Interactive Communication Board',
+        theme_color: '#fff8f0',
+        background_color: '#fff8f0',
+        display: 'standalone',
+        start_url: '/',
+        icons: []
+      },
+
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp}']
+      }
+    })
+  ]
 });

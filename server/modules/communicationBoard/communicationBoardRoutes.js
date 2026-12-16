@@ -134,9 +134,11 @@ router.post('/sessions/:id/selections', async (req, res) => {
 });
 
 
+
 // 4. End a communication session
 router.patch('/sessions/:id/end', async (req, res) => {
   const sessionId = Number(req.params.id);
+  const requestedEndTime = req.body.end_time;
 
   if (!Number.isInteger(sessionId) || sessionId < 1) {
     return res.status(400).json({
@@ -144,22 +146,64 @@ router.patch('/sessions/:id/end', async (req, res) => {
     });
   }
 
+  // Validate the supplied offline ending time
+  if (
+    requestedEndTime &&
+    Number.isNaN(Date.parse(requestedEndTime))
+  ) {
+    return res.status(400).json({
+      message: 'Invalid session end time'
+    });
+  }
+
   try {
-    const result = await db.sql`
-      UPDATE communication_session
-      SET end_time = CURRENT_TIMESTAMP
+    let result;
+
+    if (requestedEndTime) {
+      const endTime = new Date(requestedEndTime).toISOString();
+
+      result = await db.sql`
+        UPDATE communication_session
+        SET end_time = ${endTime}
+        WHERE session_id = ${sessionId}
+          AND end_time IS NULL
+      `;
+    } else {
+      // Normal online session ending
+      result = await db.sql`
+        UPDATE communication_session
+        SET end_time = CURRENT_TIMESTAMP
+        WHERE session_id = ${sessionId}
+          AND end_time IS NULL
+      `;
+    }
+
+    const session = await db.sql`
+      SELECT session_id, end_time
+      FROM communication_session
       WHERE session_id = ${sessionId}
-        AND end_time IS NULL
     `;
 
+    if (session.length === 0) {
+      return res.status(404).json({
+        message: 'Session not found'
+      });
+    }
+
     res.json({
-      message: 'Communication session ended'
+      message: 'Communication session ended',
+      session_id: session[0].session_id,
+      end_time: session[0].end_time
     });
 
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Failed to end session:', err);
+
+    res.status(500).json({
+      message: 'Failed to end communication session',
+      error: err.message
+    });
   }
 });
-
 
 module.exports = router;
