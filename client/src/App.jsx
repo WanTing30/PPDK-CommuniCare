@@ -1,10 +1,11 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import {BrowserRouter, Routes, Route} from 'react-router-dom';
 import ProfileSelect from './modules/authProfile/ProfileSelect';
 import TeacherLogin from './modules/authProfile/TeacherLogin';
 import ManageProfiles from './modules/authProfile/ManageProfiles';
 import ProtectedRoute from './modules/authProfile/ProtectedRoute';
 import CommunicationBoard from './modules/communicationBoard/CommunicationBoard';
 import SyncManager from './SyncManager';
+import MediaLibrary from './modules/mediaLibrary/MediaLibrary';
 
 export default function App() {
   return (
@@ -19,6 +20,14 @@ export default function App() {
         />
 
         <Route path="/teacher/login" element={<TeacherLogin />} />
+        <Route
+          path="/teacher/library"
+          element={
+            <ProtectedRoute>
+              <MediaLibrary />
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/teacher/profiles"
           element={
