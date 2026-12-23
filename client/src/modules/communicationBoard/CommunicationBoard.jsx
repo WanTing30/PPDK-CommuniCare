@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import './CommunicationBoard.css';
+import { Link } from 'react-router-dom'; 
 
 import {
   DndContext, //provide the drag and drop context
@@ -367,9 +368,26 @@ const queueOfflineSelection = (symbol) => {
       <header className='header'>
         <div className="header-content">
           <div className="header-title">
-            <h1>My Communication Board</h1>
-            <p>Choose a picture to express yourself</p>
-          </div>
+  <h1>My Communication Board</h1>
+  <p>Choose a picture to express yourself</p>
+
+  <Link
+    to="/child/feelings-choices"
+    style={{
+      display: 'inline-flex',
+      marginTop: '12px',
+      padding: '12px 20px',
+      backgroundColor: '#0f766e',
+      color: 'white',
+      borderRadius: '14px',
+      textDecoration: 'none',
+      fontSize: '17px',
+      fontWeight: '600'
+    }}
+  >
+    😊 Feelings & Choices
+  </Link>
+</div>
 
           <div className="student-profile">
             <span className="student-avatar">🧒</span>

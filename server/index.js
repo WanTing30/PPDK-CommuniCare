@@ -9,6 +9,7 @@ require('./database');
 const authProfileRoutes = require('./modules/authProfile/authProfileRouters');
 const communicationBoardRoutes = require('./modules/communicationBoard/communicationBoardRoutes');
 const mediaLibraryRoutes = require('./modules/mediaLibrary/mediaLibraryRouters');
+const feelingsChoicesRoutes = require('./modules/feelingsChoices/feelingsChoicesRoutes');
 
 const app = express();
 app.use(cors());
@@ -18,6 +19,9 @@ app.use('/uploads', express.static('uploads'));
 // Mount Module 1 API
 app.use('/api/auth-profile', authProfileRoutes);
 app.use('/api/communication-board', communicationBoardRoutes);
+
+// Mount Module 3 API
+app.use('/api/feelings-choices', feelingsChoicesRoutes);
 
 //Mount Module 4 API
 app.use('/api/media-library', mediaLibraryRoutes);

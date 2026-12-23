@@ -6,11 +6,15 @@ import ProtectedRoute from './modules/authProfile/ProtectedRoute';
 import CommunicationBoard from './modules/communicationBoard/CommunicationBoard';
 import SyncManager from './SyncManager';
 import MediaLibrary from './modules/mediaLibrary/MediaLibrary';
+import FeelingsChoices from './modules/feelingsChoices/FeelingsChoices';
+import FeelingsChoicesSync from './modules/feelingsChoices/FeelingsChoicesSync';
 
 export default function App() {
   return (
     <BrowserRouter>
+
       <SyncManager />
+      <FeelingsChoicesSync />
 
       <Routes>
         <Route path="/" element={<ProfileSelect />} />
@@ -36,6 +40,12 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/child/feelings-choices"
+          element={<FeelingsChoices />}
+        />
+
       </Routes>
     </BrowserRouter>
   );
