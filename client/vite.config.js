@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  server: {
+    proxy: { '/uploads': 'http://localhost:5000' }
+  },
+
   plugins: [
     react(),
     VitePWA({
