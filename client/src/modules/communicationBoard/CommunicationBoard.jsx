@@ -38,6 +38,7 @@ function CommunicationBoard(){
   const [sessionId, setSessionId] = useState(null);
   const sessionIdRef = useRef(null);
   const sessionPromiseRef = useRef(null);
+  const audioPlayersRef = useRef({});
   const [activeStudent] = useState(() => {
     return JSON.parse(localStorage.getItem('activeStudent') || 'null');
   });
@@ -170,11 +171,12 @@ return () => {
 
 useEffect(() => {
   const fetchSymbols = async () => {
-    const CACHE_KEY = 'communicationSymbols';
+    const studentId = activeStudent?.student_id || '';
+    const CACHE_KEY = `communicationSymbols-${studentId}`;
 
     try {
       const response = await fetch(
-        'http://localhost:5000/api/communication-board/symbols'
+        `http://localhost:5000/api/communication-board/symbols?student_id=${studentId}`
       );
 
       if (!response.ok) {
@@ -189,7 +191,8 @@ useEffect(() => {
         image: symbol.image_path,
         emoji: symbol.emoji,
         level: symbol.level,
-        category: symbol.category_name
+        category: symbol.category_name,
+        audio: symbol.audio_path
       }));
 
       // Save the latest symbols locally
@@ -226,6 +229,43 @@ useEffect(() => {
   fetchSymbols();
 }, []);
 
+// Download teacher audio early so it plays immediately when a picture is tapped
+useEffect(() => {
+  let cancelled = false;
+  const players = {};
+  audioPlayersRef.current = players;
+
+  symbols.filter((symbol) => symbol.audio).forEach(async (symbol) => {
+    try {
+      const response = await fetch (symbol.audio);
+      if (!response.ok) return;
+
+      const blob = await response.blob();
+      if (!cancelled) players[symbol.id] = new Audio(URL.createObjectURL(blob));
+    } catch {
+      console.warn('Audio not available, using text-to-speech:', symbol.name);
+    }
+  });
+
+  return () => {
+    cancelled = true;
+    Object.values(players).forEach((player) => URL.revokeObjectURL(player.src));
+  };
+}, [symbols]);
+
+const speakText = (text) => {
+  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+};
+
+// Play the teacher's audio, or read the name aloud if there is none
+const playSymbol = (symbol) => {
+  const player = audioPlayersRef.current[symbol.id];
+  if (!player) return speakText(symbol.name);
+
+  player.currentTime = 0;
+  player.play().catch(() => speakText(symbol.name));
+};
+
 
   const levelOrder = {
     Beginner: 1,
@@ -256,16 +296,14 @@ useEffect(() => {
         
 
   const addSymbol = async (symbol) => {
-      // Add symbol to Sentence Builder
-      setSentence((prev) => [
-        ...prev,
-        { ...symbol, sentenceId: crypto.randomUUID() }
-      ]);
+    // Add symbol to Sentence Builder
+    setSentence((prev) => [
+      ...prev,
+      { ...symbol, sentenceId: crypto.randomUUID() }
+    ]);
 
-      // Speak selected symbol
-      const speech = new SpeechSynthesisUtterance(symbol.name); //create the text that should be spoken
-      window.speechSynthesis.speak(speech); //play the spoken output 
-
+    // Speak selected symbol
+     playSymbol(symbol);
     
     // If offline, save selection locally
     if (!navigator.onLine) {

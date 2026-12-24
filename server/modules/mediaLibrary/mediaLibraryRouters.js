@@ -264,6 +264,7 @@ router.put('/symbols/:id', receiveMedia('image', 'audio'), handle(async (req, re
             audio_id = ${audioId},
             symbol_name = ${form.name},
             image_path = ${imagePath},
+            emoji = ${image ? null : current.emoji},
             description = ${form.description},
             level = ${form.level}
         WHERE symbol_id = ${symbolId}

@@ -5,18 +5,31 @@ const router = express.Router();
 
 // 1. Get all communication board symbols
 router.get('/symbols', async (req, res) => {
+  const studentId = Number(req.query.student_id) || 0;
+
   try {
     const symbols = await db.sql`
       SELECT
         ps.symbol_id,
-        ps.symbol_name,
+        COALESCE(p.custom_label, ps.symbol_name) AS symbol_name,
         ps.image_path,
         ps.emoji,
         ps.level,
-        sc.category_name
+        sc.category_name,
+        CASE
+          WHEN pa.file_path IS NOT NULL THEN pa.file_path
+          WHEN p.custom_label IS NOT NULL THEN NULL
+          ELSE aa.file_path
+        END AS audio_path
       FROM picture_symbol ps
       LEFT JOIN symbol_category sc
         ON ps.category_id = sc.category_id
+      LEFT JOIN audio_asset aa
+        ON ps.audio_id = aa.audio_id
+      LEFT JOIN personalised_symbol p
+        ON p.symbol_id = ps.symbol_id AND p.student_id = ${studentId}
+      LEFT JOIN audio_asset pa
+        ON p.custom_audio_id = pa.audio_id
       ORDER BY ps.symbol_id
     `;
 
@@ -138,7 +151,7 @@ router.post('/sessions/:id/selections', async (req, res) => {
 // 4. End a communication session
 router.patch('/sessions/:id/end', async (req, res) => {
   const sessionId = Number(req.params.id);
-  const requestedEndTime = req.body.end_time;
+  const requestedEndTime = req.body?.end_time;
 
   if (!Number.isInteger(sessionId) || sessionId < 1) {
     return res.status(400).json({
