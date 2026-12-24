@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './mediaApi';
+import AudioInput from './AudioInput';
 import Modal from './Modal';
 
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -16,6 +17,9 @@ export default function SymbolModal({ symbol, categories, onSaved, onClose }) {
     const [image, setImage] = useState(null);
     const [preview, setPreview] = useState(symbol?.imagePath || '');
     const [imageError, setImageError] = useState('');
+    const [audio, setAudio] = useState(null);
+    const [removeAudio, setRemoveAudio] = useState(false);
+    const [recording, setRecording] = useState(false);
 
     //show the chosen picture before it is uploaded
     useEffect(() => {
@@ -52,6 +56,12 @@ export default function SymbolModal({ symbol, categories, onSaved, onClose }) {
         data.append('description', form.description);
         if (image) data.append('image', image);
 
+        data.append('remove_audio', removeAudio);
+        if (audio) {
+            data.append('audio_type', audio.type);
+            data.append('audio', audio.file);
+        }
+
         const result = symbol
             ? await api(`/media-library/symbols/${symbol.id}`, 'PUT', data)
             : await api('/media-library/symbols', 'POST', data);
@@ -64,6 +74,7 @@ export default function SymbolModal({ symbol, categories, onSaved, onClose }) {
             eyebrow="Picture symbol"
             title={symbol ? 'Edit Symbol' : 'Add New Symbol'}
             saveLabel={symbol ? 'Save Changes' : 'Add Symbol'}
+            saveDisabled={recording}
             onSave={save}
             onClose={onClose}
         >
@@ -105,6 +116,18 @@ export default function SymbolModal({ symbol, categories, onSaved, onClose }) {
             {preview && (
                 <div className="ml-symbol-art"><img src={preview} alt="Symbol preview" /></div>
             )}
+            <div className="ml-form-group">
+                <span className="ml-form-label">Audio (optional)</span>
+                {symbol?.audioPath && !audio && !removeAudio && (
+                    <div className="ml-current-audio">
+                        <audio controls src={symbol.audioPath} />
+                        <button type="button" className="ml-btn ml-btn-light" onClick={() => setRemoveAudio(true)}>Remove</button>
+                    </div>
+                )}
+                {removeAudio && !audio && <small>The current audio will be removed when you save.</small>}
+                <AudioInput onChange={setAudio} onRecordingChange={setRecording} />
+                <small>Without audio, the board reads the symbol name aloud.</small>
+            </div>
         </Modal>
     );
 }
