@@ -1,270 +1,241 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api } from './mediaApi';
+import SymbolModal from './SymbolModal';
+import CategoryModal from './CategoryModal';
+import PersonaliseModal from './PersonaliseModal';
+import ReplaceAudioModal from './ReplaceAudioModal';
 import './MediaLibrary.css';
 
-const STARTER_CATEGORIES = ['All Symbols', 'Basic Needs', 'Emotions', 'Food & Drink'];
+const EMPTY_LIBRARY = { categories: [], symbols: [], audio: [], personalised: [], students: [] };
 
-const STARTER_SYMBOLS = [
-  { id: 1, name: 'Water', category: 'Basic Needs', description: 'I want to drink water', emoji: '💧', hasAudio: true },
-  { id: 2, name: 'Help', category: 'Basic Needs', description: 'I need help', emoji: '🙋', hasAudio: true },
-  { id: 3, name: 'Happy', category: 'Emotions', description: 'I feel happy', emoji: '😊', hasAudio: true },
-  { id: 4, name: 'Sad', category: 'Emotions', description: 'I feel sad', emoji: '😢', hasAudio: true },
-  { id: 5, name: 'Apple', category: 'Food & Drink', description: 'I want an apple', emoji: '🍎', hasAudio: false },
-  { id: 6, name: 'Bread', category: 'Food & Drink', description: 'I want bread', emoji: '🍞', hasAudio: false },
-  { id: 7, name: 'Toilet', category: 'Basic Needs', description: 'I need to use the toilet', emoji: '🚻', hasAudio: false },
-  { id: 8, name: 'Angry', category: 'Emotions', description: 'I feel angry', emoji: '😠', hasAudio: false },
-];
+const VIEWS = {
+  symbols: { icon: '▧', label: 'Picture Symbols', hint: 'Browse and organise the symbols in your library.' },
+  audio: { icon: '♫', label: 'Audio Files', hint: 'Listen to, replace or delete the audio used by symbols.' },
+  personalise: { icon: '♡', label: 'Personalise', hint: 'Give one student their own label or voice for a symbol.' }
+};
 
-const EMPTY_FORM = { name: '', category: 'Basic Needs', description: '', imageName: '' };
-const SYMBOL_EMOJIS = ['⭐', '💧', '🙋', '😊', '😢', '😠', '🍎', '🍞', '🚻', '🏠', '👨', '👩', '🎵', '📖', '🏃', '❤️'];
+function getTeacherName() {
+  try {
+    const info = JSON.parse(localStorage.getItem('teacherInfo') || 'null');
+    return info?.name || localStorage.getItem('teacherName') || 'Teacher';
+  } catch {
+    return 'Teacher';
+  }
+}
 
 export default function MediaLibrary() {
   const navigate = useNavigate();
-  const [symbols, setSymbols] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [categoryOptions, setCategoryOptions] = useState([]);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  const [library, setLibrary] = useState(EMPTY_LIBRARY);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [activeCategory, setActiveCategory] = useState('All Symbols');
+  const [loadError, setLoadError] = useState('');
+  const [notice, setNotice] = useState(null); // { text, isError }
+  const [view, setView] = useState('symbols');
+  const [categoryId, setCategoryId] = useState(null); // null = all categories
   const [searchTerm, setSearchTerm] = useState('');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [studentId, setStudentId] = useState('');
+  const [modal, setModal] = useState(null); // { type, item }
 
-  let teacherName = 'Teacher';
-  try {
-    const teacherInfo = JSON.parse(localStorage.getItem('teacherInfo') || 'null');
-    teacherName = teacherInfo?.name || localStorage.getItem('teacherName') || 'Teacher';
-  } catch {
-    teacherName = localStorage.getItem('teacherName') || 'Teacher';
-  }
+  const { categories, symbols, audio, personalised, students } = library;
+
+  const loadLibrary = async () => {
+    try {
+      const [categories, symbols, audio, personalised, students] = await Promise.all([
+        api('/media-library/categories'),
+        api('/media-library/symbols'),
+        api('/media-library/audio'),
+        api('/media-library/personalised'),
+        api('/auth-profile/students')
+      ]);
+      setLibrary({ categories, symbols, audio, personalised, students });
+      setLoadError('');
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchLibraryData = async () => {
-      try {
-        const token = localStorage.getItem('teacherToken');
-
-        const headers = {
-          Authorization: `Bearer ${token}`
-        };
-
-        const [categoryResponse, symbolResponse] = await Promise.all([
-          fetch('http://localhost:5000/api/media-library/categories', {
-            headers
-          }),
-          fetch('http://localhost:5000/api/media-library/symbols', {
-            headers
-          })
-        ]);
-
-        if (!categoryResponse.ok || !symbolResponse.ok) {
-          throw new Error('Failed to load media library data');
-        }
-
-        const categoryData = await categoryResponse.json();
-        const symbolData = await symbolResponse.json();
-
-        setCategories(
-          categoryData.map(category => category.category_name)
-        );
-
-        setCategoryOptions(
-          categoryData.map(category => ({
-            id: category.category_id,
-            name: category.category_name
-          }))
-        );
-
-        setSymbols(
-          symbolData.map(symbol => ({
-            id: symbol.id,
-            name: symbol.name,
-            category: symbol.category,
-            description: symbol.description || '',
-            imagePath: symbol.imagePath,
-            audioID: symbol.audioID,
-            hasAudio: Boolean(symbol.hasAudio),
-            audioPath: symbol.audioPath,
-            audioType: symbol.audioType,
-            durationSec: symbol.durationSec
-          }))
-        );
-
-      } catch (err) {
-        console.error('Failed to load media library', err);
-        setError(err.message);
-
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchLibraryData();
+    loadLibrary();
   }, []);
 
-  const filteredSymbols = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    return symbols.filter((symbol) => {
-      const matchesCategory = activeCategory === 'All Symbols' || symbol.category === activeCategory;
-      const matchesSearch = !query ||
-        symbol.name.toLowerCase().includes(query) ||
-        symbol.description.toLowerCase().includes(query);
-      return matchesCategory && matchesSearch;
-    });
-  }, [symbols, activeCategory, searchTerm]);
+  // success messages disappear by themselves, errors stay until closed
+  useEffect(() => {
+    if (!notice || notice.isError) return undefined;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
-  const audioCount = symbols.filter((symbol) => symbol.hasAudio).length;
-
-  const openAddModal = () => {
-    setEditingId(null);
-    setSaveError('');
-
-    setForm({
-      ...EMPTY_FORM,
-      category: categoryOptions[0]?.name || ''
-    });
-
-    setModalOpen(true);
+  const handleSaved = (message) => {
+    setModal(null);
+    setNotice({ text: message });
+    loadLibrary();
   };
 
-  const openEditModal = (symbol) => {
-    setEditingId(symbol.id);
-    setForm({
-      name: symbol.name,
-      category: symbol.category,
-      description: symbol.description,
-      imageName: symbol.imagePath
-        ? symbol.imagePath.split('/').pop()
-        :''
-    });
+  const handleDelete = async (question, path) => {
+    if (!window.confirm(question)) return;
 
-    setSaveError('');
-    setModalOpen(true);
+    try {
+      handleSaved((await api(path, 'DELETE')).message);
+    } catch (err) {
+      setNotice({ text: err.message, isError: true });
+    }
   };
 
-  const handleSaveSymbol = async (event) => {
-    event.preventDefault();
-
-    const cleanName = form.name.trim();
-
-    if (!cleanName) {
-      setSaveError('Symbol name is required.');
-      return;
-    }
-
-    if (editingId !== null) {
-      setSymbols((current) => current.map((symbol) =>
-        symbol.id === editingId ? { ...symbol, name: cleanName, category: form.category, description: form.description.trim() } : symbol
-      )
-    );
-
-    setModalOpen(false);
-    setEditingId(null);
-    setForm(EMPTY_FORM);
-    setSaveError('');
-    return;
-  }
-
-  const cleanImageName = form.imageName.trim();
-
-  if (!cleanImageName) {
-    setSaveError('Picture filename is required.');
-    return;
-  }
-
-  try {
-    setSaving(true);
-    setSaveError('');
-
-    const token = localStorage.getItem('teacherToken');
-
-    if (!token) {
-      throw new Error('Teacher login required. Please log in again.');
-    }
-
-    // get selected category ID
-    const selectedCategory = categoryOptions.find(
-      (category) => category.name === form.category
-    );
-
-    if (!selectedCategory) {
-      throw new Error('Please select a valid category.');
-    }
-
-    // send new symbol to backend
-    const response = await fetch(
-      'http://localhost:5000/api/media-library/symbols',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-
-        body: JSON.stringify({
-          symbol_name: cleanName,
-          category_id: selectedCategory.id,
-          image_name: cleanImageName,
-          description: form.description.trim()
-        })
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Failed to create picture symbol');
-    }
-
-    const createdSymbol = data.symbol;
-
-    // add newly created symbol to the interface
-    setSymbols((current) => [
-      ...current,
-      {
-        id: createdSymbol.symbol_id,
-        name: createdSymbol.symbol_name,
-        category: selectedCategory.name,
-        description: createdSymbol.description || '',
-        imagePath: createdSymbol.image_path,
-        audioID: createdSymbol.audio_id,
-        hasAudio: Boolean(createdSymbol.audio_id),
-        audioPath: null,
-        audioType: null,
-        durationSec: null
-      }
-    ]);
-
-    //close modal and reset form
-    setModalOpen(false);
-    setEditingId(null);
-    setForm(EMPTY_FORM);
-    setSaveError('');
-
-    alert('Picture symbol created successfully!');
-
-  } catch (err) {
-    console.error('Failed to save picture symbol:', err);
-    setSaveError(err.message);
-
-  } finally {
-    setSaving(false);
-  }
-};
-
-  const handleDeleteSymbol = (symbol) => {
-    if (!window.confirm(`Delete the “${symbol.name}” symbol from this preview?`)) return;
-    setSymbols((current) => current.filter((item) => item.id !== symbol.id));
+  const playAudio = (path) => {
+    new Audio(path).play().catch(() => {
+      setNotice({ text: 'This audio file is missing or cannot be played. Please replace it.', isError: true });
+    });
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('teacherToken');
-    localStorage.removeItem('teacherName');
-    localStorage.removeItem('teacherInfo');
+    ['teacherToken', 'teacherName', 'teacherInfo'].forEach((key) => localStorage.removeItem(key));
     navigate('/teacher/login');
   };
+
+  const query = searchTerm.trim().toLowerCase();
+  const activeCategory = categories.find((category) => category.id === categoryId);
+  const filteredSymbols = symbols.filter((symbol) =>
+    (!activeCategory || symbol.categoryId === categoryId) &&
+    `${symbol.name} ${symbol.description || ''}`.toLowerCase().includes(query)
+  );
+  const filteredAudio = audio.filter((item) =>
+    `${item.symbolName || ''} ${item.studentName || ''}`.toLowerCase().includes(query)
+  );
+  const student = students.find((item) => item.student_id === Number(studentId)) || students[0];
+  const getPersonalised = (symbolId) => personalised.find(
+    (item) => item.symbolId === symbolId && item.studentId === student?.student_id
+  );
+
+  const stats = [
+    { icon: '▧', color: 'teal', label: 'Total picture symbols', value: symbols.length },
+    { icon: '▦', color: 'purple', label: 'Categories', value: categories.length },
+    { icon: '♫', color: 'blue', label: 'Symbols with audio', value: symbols.filter((symbol) => symbol.audioPath).length },
+    { icon: '♡', color: 'orange', label: 'Personalised symbols', value: personalised.length }
+  ];
+
+  const renderPicture = (symbol) => (
+    <div className="ml-symbol-art">
+      {symbol.imagePath
+        ? <img src={symbol.imagePath} alt={symbol.name} loading="lazy" />
+        : <span className="ml-symbol-emoji">{symbol.emoji || '🖼️'}</span>}
+    </div>
+  );
+
+  const renderSymbolCard = (symbol) => (
+    <article className="ml-symbol-card" key={symbol.id}>
+      <div className="ml-symbol-card-top">
+        <span className="ml-symbol-category">{symbol.category}</span>
+        <span className="ml-symbol-category">{symbol.level}</span>
+      </div>
+      {renderPicture(symbol)}
+      <h3>{symbol.name}</h3>
+      <p className="ml-symbol-description">{symbol.description || 'No description added yet.'}</p>
+      <div className="ml-symbol-card-footer">
+        {symbol.audioPath
+          ? <button className="ml-audio-status ml-audio-ready" onClick={() => playAudio(symbol.audioPath)} aria-label={`Play ${symbol.name}`}>▶ Play audio</button>
+          : <span className="ml-audio-status ml-audio-missing">○ No audio</span>}
+        <div className="ml-card-actions">
+          <button onClick={() => setModal({ type: 'symbol', item: symbol })} aria-label={`Edit ${symbol.name}`}>Edit</button>
+          <button
+            className="ml-delete-action"
+            aria-label={`Delete ${symbol.name}`}
+            onClick={() => handleDelete(`Delete the “${symbol.name}” symbol?`, `/media-library/symbols/${symbol.id}`)}
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+
+  const renderPersonaliseCard = (symbol) => {
+    const custom = getPersonalised(symbol.id);
+
+    return (
+      <article className="ml-symbol-card" key={symbol.id}>
+        <div className="ml-symbol-card-top">
+          <span className="ml-symbol-category">{custom ? '♡ Personalised' : 'Original'}</span>
+        </div>
+        {renderPicture(symbol)}
+        <h3>{custom?.customLabel || symbol.name}</h3>
+        <p className="ml-symbol-description">{custom?.customLabel ? `Original: ${symbol.name}` : ''}</p>
+        <div className="ml-symbol-card-footer">
+          {custom?.audioPath
+            ? <button className="ml-audio-status ml-audio-ready" onClick={() => playAudio(custom.audioPath)} aria-label={`Play ${student.name}'s audio for ${symbol.name}`}>▶ Custom audio</button>
+            : <span className="ml-audio-status ml-audio-missing">○ No custom audio</span>}
+          <div className="ml-card-actions">
+            <button onClick={() => setModal({ type: 'personalise', item: symbol })} aria-label={`Personalise ${symbol.name}`}>
+              {custom ? 'Edit' : 'Personalise'}
+            </button>
+            {custom && (
+              <button
+                className="ml-delete-action"
+                aria-label={`Reset ${symbol.name}`}
+                onClick={() => handleDelete(
+                  `Use the original “${symbol.name}” for ${student.name} again?`,
+                  `/media-library/personalised/${student.student_id}/${symbol.id}`
+                )}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  const renderAudioRow = (item) => (
+    <li className="ml-audio-row" key={`${item.id}-${item.symbolName}`}>
+      <div>
+        <strong>{item.symbolName || 'Not used'}</strong>
+        <small>{item.audioType}{item.studentName ? ` · for ${item.studentName}` : ''}</small>
+      </div>
+      <div className="ml-card-actions">
+        <button onClick={() => playAudio(item.filePath)}>▶ Play</button>
+        <button onClick={() => setModal({ type: 'audio', item })}>Replace</button>
+        <button
+          className="ml-delete-action"
+          onClick={() => handleDelete(`Delete the audio of “${item.symbolName || 'this file'}”?`, `/media-library/audio/${item.id}`)}
+        >
+          Delete
+        </button>
+      </div>
+    </li>
+  );
+
+  const renderContent = () => {
+    if (loading) return <p className="ml-message">Loading library...</p>;
+    if (loadError && symbols.length === 0) return null;
+
+    const isAudio = view === 'audio';
+    const items = isAudio ? filteredAudio : filteredSymbols;
+
+    if (items.length === 0) {
+      return (
+        <div className="ml-empty-state">
+          <span>🔎</span>
+          <h3>Nothing found</h3>
+          <p>Try another search term or choose a different category.</p>
+          <button className="ml-btn ml-btn-light" onClick={() => { setSearchTerm(''); setCategoryId(null); }}>Clear filters</button>
+        </div>
+      );
+    }
+    if (isAudio) return <ul className="ml-audio-list">{items.map(renderAudioRow)}</ul>;
+    if (view === 'personalise' && !student) {
+      return <p className="ml-message">Add a student profile first.</p>;
+    }
+
+    return (
+      <div className="ml-symbol-grid">
+        {items.map(view === 'symbols' ? renderSymbolCard : renderPersonaliseCard)}
+      </div>
+    );
+  };
+
+  const modalProps = { onSaved: handleSaved, onClose: () => setModal(null) };
 
   return (
     <main className="ml-page">
@@ -277,212 +248,125 @@ export default function MediaLibrary() {
             <span className="ml-eyebrow">PPDK CommuniCare · Teacher Portal</span>
             <h1>Picture &amp; Audio Library</h1>
             <p>Manage the visual symbols and audio resources used in communication.</p>
-            <span className="ml-welcome">Welcome, {teacherName}</span>
+            <span className="ml-welcome">Welcome, {getTeacherName()}</span>
           </div>
           <div className="ml-header-actions">
-            <button className="ml-btn ml-btn-light" onClick={() => navigate('/teacher/profiles')}>
-              ← Student Profiles
-            </button>
-            <button className="ml-btn ml-btn-light" onClick={() => navigate('/')}>
-              Child View
-            </button>
+            <button className="ml-btn ml-btn-light" onClick={() => navigate('/teacher/profiles')}>Student Profiles</button>
+            <button className="ml-btn ml-btn-light" onClick={() => navigate('/')}>Child View</button>
             <button className="ml-btn ml-btn-danger" onClick={handleLogout}>Logout</button>
           </div>
         </header>
 
-        <div className="ml-preview-notice">
-          <span className="ml-notice-icon">ⓘ</span>
-          <span>
-            <strong>Database connected: </strong>
-            New picture symbols are saved permanently.
-            Edit and Delete integration is still in progress.
-          </span>
-        </div>
+        {loadError && (
+          <div className="ml-notice ml-notice-error ml-notice-inline" role="alert">
+            <span>{loadError}</span>
+            <button className="ml-btn ml-btn-light" onClick={loadLibrary}>Try again</button>
+          </div>
+        )}
+        {notice && (
+          <div className={`ml-notice ${notice.isError ? 'ml-notice-error' : ''}`} role="status">
+            <span>{notice.text}</span>
+            <button className="ml-btn ml-btn-light" onClick={() => setNotice(null)}>Close</button>
+          </div>
+        )}
 
         <section className="ml-stat-grid" aria-label="Library summary">
-          <article className="ml-stat-card">
-            <span className="ml-stat-icon ml-stat-teal">▧</span>
-            <div><p>Total picture symbols</p><strong>{symbols.length}</strong></div>
-          </article>
-          <article className="ml-stat-card">
-            <span className="ml-stat-icon ml-stat-purple">▦</span>
-            <div><p>Categories</p><strong>{categories.length}</strong></div>
-          </article>
-          <article className="ml-stat-card">
-            <span className="ml-stat-icon ml-stat-blue">♫</span>
-            <div><p>Symbols with audio</p><strong>{audioCount}</strong></div>
-          </article>
-          <article className="ml-stat-card">
-            <span className="ml-stat-icon ml-stat-orange">♡</span>
-            <div><p>Personalised symbols</p><strong>0</strong><small>Next development step</small></div>
-          </article>
+          {stats.map((stat) => (
+            <article className="ml-stat-card" key={stat.label}>
+              <span className={`ml-stat-icon ml-stat-${stat.color}`}>{stat.icon}</span>
+              <div><p>{stat.label}</p><strong>{stat.value}</strong></div>
+            </article>
+          ))}
         </section>
 
         <section className="ml-workspace">
           <aside className="ml-sidebar">
             <div className="ml-sidebar-heading">LIBRARY</div>
-            <button className="ml-sidebar-link ml-sidebar-link-active" onClick={() => setActiveCategory('All Symbols')}>
-              <span>▧</span> Picture Symbols <span className="ml-sidebar-count">{symbols.length}</span>
-            </button>
-            <div className="ml-sidebar-heading ml-sidebar-spaced">CATEGORIES</div>
-            {categories.map((category) => (
+            {Object.entries(VIEWS).map(([key, { icon, label }]) => (
               <button
-                key={category}
-                className={`ml-category-link ${activeCategory === category ? 'ml-category-link-active' : ''}`}
-                onClick={() => setActiveCategory(category)}
+                key={key}
+                className={`ml-sidebar-link ${view === key ? 'ml-sidebar-link-active' : ''}`}
+                onClick={() => setView(key)}
               >
-                <span className="ml-category-dot" />{category}
+                <span>{icon}</span> {label}
               </button>
             ))}
-            <div className="ml-sidebar-tip">
-              <span>💡</span>
-              <div><strong>Quick tip</strong><p>Use clear, familiar pictures and short labels to support communication.</p></div>
-            </div>
+
+            {view !== 'audio' && (
+              <>
+                <div className="ml-sidebar-heading ml-sidebar-spaced">CATEGORIES</div>
+                <button
+                  className={`ml-category-link ${!activeCategory ? 'ml-category-link-active' : ''}`}
+                  onClick={() => setCategoryId(null)}
+                >
+                  <span className="ml-category-dot" />All
+                </button>
+                {categories.map((category) => (
+                  <button
+                    key={category.id}
+                    className={`ml-category-link ${category.id === categoryId ? 'ml-category-link-active' : ''}`}
+                    onClick={() => setCategoryId(category.id)}
+                  >
+                    <span className="ml-category-dot" />{category.name}
+                    <span className="ml-sidebar-count">{category.symbolCount}</span>
+                  </button>
+                ))}
+                <button className="ml-category-link" onClick={() => setModal({ type: 'category', item: null })}>＋ Add category</button>
+              </>
+            )}
           </aside>
 
           <div className="ml-library-content">
             <div className="ml-content-top">
               <div>
-                <h2>{activeCategory === 'All Symbols' ? 'All Picture Symbols' : activeCategory}</h2>
-                <p>Browse and organise the symbols in your library.</p>
+                <h2>{(view !== 'audio' && activeCategory?.name) || VIEWS[view].label}</h2>
+                <p>{VIEWS[view].hint}</p>
               </div>
-              <button className="ml-btn ml-btn-primary" onClick={openAddModal}>＋ Add Symbol</button>
+              {view === 'symbols' && (
+                <div className="ml-header-actions">
+                  {activeCategory && (
+                    <>
+                      <button className="ml-btn ml-btn-light" onClick={() => setModal({ type: 'category', item: activeCategory })}>Rename category</button>
+                      <button
+                        className="ml-btn ml-btn-light"
+                        onClick={() => handleDelete(`Delete the “${activeCategory.name}” category?`, `/media-library/categories/${activeCategory.id}`)}
+                      >
+                        Delete category
+                      </button>
+                    </>
+                  )}
+                  <button className="ml-btn ml-btn-primary" disabled={categories.length === 0} onClick={() => setModal({ type: 'symbol', item: null })}>＋ Add Symbol</button>
+                </div>
+              )}
+              {view === 'personalise' && student && (
+                <label className="ml-student-select">
+                  Student
+                  <select value={student.student_id} onChange={(event) => setStudentId(event.target.value)}>
+                    {students.map((item) => (
+                      <option key={item.student_id} value={item.student_id}>{item.name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
 
             <div className="ml-toolbar">
               <label className="ml-search-box">
                 <span>⌕</span>
-                <input
-                  type="search"
-                  placeholder="Search symbols or descriptions..."
-                  value={searchTerm}
-                  onChange={(event) => setSearchTerm(event.target.value)}
-                />
+                <input type="search" placeholder="Search..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
               </label>
-              <span className="ml-result-count">{filteredSymbols.length} {filteredSymbols.length === 1 ? 'symbol' : 'symbols'}</span>
             </div>
 
-            {filteredSymbols.length > 0 ? (
-              <div className="ml-symbol-grid">
-                {filteredSymbols.map((symbol) => (
-                  <article className="ml-symbol-card" key={symbol.id}>
-                    <div className="ml-symbol-card-top">
-                      <span className="ml-symbol-category">{symbol.category}</span>
-                      <button className="ml-more-button" title="Edit symbol" onClick={() => openEditModal(symbol)}>•••</button>
-                    </div>
-                    <div className = "ml-symbol-art">
-                      <img
-                        src = {symbol.imagePath}
-                        alt = {symbol.name}
-                      />
-                    </div>
-                    <h3>{symbol.name}</h3>
-                    <p className="ml-symbol-description">{symbol.description || 'No description added yet.'}</p>
-                    <div className="ml-symbol-card-footer">
-                      <span className={`ml-audio-status ${symbol.hasAudio ? 'ml-audio-ready' : 'ml-audio-missing'}`}>
-                        {symbol.hasAudio ? '♫ Audio linked' : '○ No audio'}
-                      </span>
-                      <div className="ml-card-actions">
-                        <button onClick={() => openEditModal(symbol)} aria-label={`Edit ${symbol.name}`}>Edit</button>
-                        <button className="ml-delete-action" onClick={() => handleDeleteSymbol(symbol)} aria-label={`Delete ${symbol.name}`}>Delete</button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="ml-empty-state">
-                <span>🔎</span>
-                <h3>No symbols found</h3>
-                <p>Try another search term or choose a different category.</p>
-                <button className="ml-btn ml-btn-light" onClick={() => { setSearchTerm(''); setActiveCategory('All Symbols'); }}>Clear filters</button>
-              </div>
-            )}
+            {renderContent()}
           </div>
         </section>
       </div>
 
-      {modalOpen && (
-        <div className="ml-modal-backdrop" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setModalOpen(false);
-        }}>
-          <section className="ml-modal" role="dialog" aria-modal="true" aria-labelledby="ml-modal-title">
-            <div className="ml-modal-header">
-              <div>
-                <span className="ml-eyebrow">PICTURE SYMBOL</span>
-                <h2 id="ml-modal-title">{editingId !== null ? 'Edit Symbol' : 'Add New Symbol'}</h2>
-              </div>
-              <button className="ml-modal-close" onClick={() => setModalOpen(false)} aria-label="Close">×</button>
-            </div>
-            <form onSubmit={handleSaveSymbol} className="ml-symbol-form">
-              <label>
-                Symbol name
-                <input autoFocus maxLength={60} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. I want to eat" required />
-              </label>
-              <label>
-                Category
-                <select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>
-                  {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-                </select>
-              </label>
-              <label>
-                Description / communication phrase
-                <textarea rows="3" maxLength={180} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="A short phrase the student wants to communicate" />
-              </label>
-              <label>
-                Picture filename
-
-                <input
-                  type = "text"
-                  value = {form.imageName}
-                  onChange = {(event) =>
-                    setForm({
-                      ...form,
-                      imageName: event.target.value
-                    })
-                  }
-                  placeholder = "e.g. cream cake.png"
-                  required
-                />
-
-                <small>
-                  Enter an existing image filename from client/public/symbols.
-                </small>
-              </label>
-
-              {form.imageName.trim() && (
-                <div className = "ml-symbol-art" >
-                  <img
-                    src = {`/symbols/${encodeURIComponent(form.imageName.trim())}`}
-                    alt = "Symbol preview"
-                  />
-                </div>
-              )}
-              <div>
-                <small>Real picture upload will be added in the file-management step.</small>
-              </div>
-              {saveError && (
-                <p className = "ml-error-message" role = "alert">
-                  {saveError}
-                </p>
-              )}
-              <div className="ml-modal-actions">
-                <button type="button" className="ml-btn ml-btn-light" onClick={() => setModalOpen(false)}>Cancel</button>
-                <button
-                  type="submit"
-                  className="ml-btn ml-btn-primary"
-                  disabled = {saving}
-                >
-                    {saving
-                      ? 'Saving...'
-                      : editingId !== null
-                        ? 'Save Changes'
-                        : 'Add Symbol'}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
+      {modal?.type === 'symbol' && <SymbolModal symbol={modal.item} categories={categories} {...modalProps} />}
+      {modal?.type === 'category' && <CategoryModal category={modal.item} {...modalProps} />}
+      {modal?.type === 'audio' && <ReplaceAudioModal audioFile={modal.item} {...modalProps} />}
+      {modal?.type === 'personalise' && (
+        <PersonaliseModal student={student} symbol={modal.item} current={getPersonalised(modal.item.id)} {...modalProps} />
       )}
     </main>
   );

@@ -1,778 +1,453 @@
 const express = require('express');
 const db = require('../../database');
-const {verifyTeacherToken} = require('../authProfile/authMiddleware');
+const { verifyTeacherToken } = require('../authProfile/authMiddleware');
+const {
+    receiveMedia,
+    getFile,
+    getPublicPath,
+    removeFile,
+    removeRequestFiles
+} = require ('./mediaStorage');
+
 const router = express.Router();
-const fs = require('fs');
-const path = require('path');
-const multer = require('multer');
 
-const SYMBOLS_DIR = path.resolve(
-    __dirname,
-    '../../../client/public/symbols'
-);
+const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 
-const AUDIO_DIR = path.resolve(
-    __dirname,
-    '../../../uploads/audio'
-);
+//every Module 4 route is for logged in teachers only
+router.use(verifyTeacherToken);
 
-// configure audio files storage
-const audioStorage = multer.diskStorage({
-
-    destination: (req, file, cb) => {
-        cb(null, AUDIO_DIR);
-    },
-
-    filename: (req, file, cb) => {
-        const extension = path.extname(file.originalname).toLowerCase();
-        const uniqueName = `audio-${Date.now()}-${Math.round(Math.random() * 1E9)}${extension}`;
-        cb(null, uniqueName);
+//an error that is safe to show to the teacher
+class RequestError extends Error {
+    constructor(status, message) {
+        super(message);
+        this.status = status;
     }
+}
 
-});
+function handle(action) {
+    return async (req, res) => {
+        try {
+            await action(req, res);
+        } catch (err) {
+            await removeRequestFiles(req);
 
-// allowed audio formats
-const allowedAudioExtensions = [
-    '.mp3',
-    '.wav',
-    '.ogg',
-    '.m4a'
-];
-
-const allowedAudioMimeTypes = [
-    'audio/mpeg',
-    'audio/mp3',
-    'audio/wav',
-    'audio/x-wav',
-    'audio/wave',
-    'audio/ogg',
-    'application/ogg',
-    'audio/mp4',
-    'audio/x-m4a'
-];
-
-//initialize multer
-const uploadAudio = multer({
-    storage: audioStorage,
-
-    limits: {
-        fileSize: 10 * 1024 * 1024
-    },
-
-    fileFilter: (req, file, cb) => {
-        const extension = path.extname(file.originalname).toLowerCase();
-
-        if (
-            !allowedAudioExtensions.includes(extension) ||
-            !allowedAudioMimeTypes.includes(file.mimetype)
-        ) {
-            return cb(new Error('Only MP3, WAV, OGG and M4A audio files are allowed'));
-        }
-
-        cb(null, true);
-    }
-});
-
-// create audio directory if it doesn't exist
-fs.mkdirSync(AUDIO_DIR, { recursive: true });
-
-//1. get all symbol categories
-router.get('/categories', verifyTeacherToken, async (req, res) => {
-    try {
-        const categories = await db.sql`
-            SELECT
-                category_id,
-                category_name,
-                description
-            FROM symbol_category ORDER BY category_name
-        `;
-
-        res.json(categories);
-
-    } catch (err) {
-            console.error('Failed to fetch categories:', err);
-
-            res.status(500).json({
-                message: 'Failed to retrieve symbol categories'
-            });
-    }
-});
-
-//2. create a new symbol category
-router.post('/categories', verifyTeacherToken, async (req, res) => {
-    const categoryName = (req.body.category_name || '').trim();
-    const description = (req.body.description || '').trim();
-
-    if (!categoryName) {
-        return res.status(400).json({
-            message: 'Category name is required'
-        });
-    }
-
-    try {
-        // check whether category already exists
-        const existing = await db.sql`
-            SELECT category_id
-            FROM symbol_category
-            WHERE LOWER(category_name) = ${categoryName.toLowerCase()}
-        `;
-
-        if (existing.length > 0) {
-            return res.status(409).json({
-                message: 'Category already exists'
-            });
-        }
-
-        // insert new category
-        const result = await db.sql`
-            INSERT INTO symbol_category
-                (category_name, description)
-            VALUES
-                (${categoryName}, ${description || null})
-            RETURNING category_id, category_name, description
-        `;
-
-        res.status(201).json({
-            message: 'Category created successfully', category: result[0]
-        });
-
-    } catch (err) {
-        console.error('Failed to create category:', err);
-
-        res.status(500).json({
-            message: 'Failed to create category'
-        });
-    }
-});
-
-//3. get all picture symbols
-router.get('/symbols', verifyTeacherToken, async (req, res) => {
-    try {
-        const symbols = await db.sql`
-            SELECT
-                ps.symbol_id AS id,
-                ps.symbol_name AS name,
-                ps.category_id AS categoryId,
-                sc.category_name AS category,
-                ps.image_path AS imagePath,
-                ps.description,
-                ps.audio_id AS audioId,
-                CASE
-                    WHEN aa.audio_id IS NOT NULL THEN 1
-                    ELSE 0
-                END AS hasAudio,
-                aa.file_path AS audioPath,
-                aa.audio_type AS audioType,
-                aa.duration_sec AS durationSec
-            FROM picture_symbol ps
-            INNER JOIN symbol_category sc
-                ON ps.category_id = sc.category_id
-            LEFT JOIN audio_asset aa
-                ON ps.audio_id = aa.audio_id
-            ORDER BY ps.symbol_id
-        `;
-
-        res.json(symbols);
-
-    } catch (err) {
-        console.error('Failed to fetch picture symbols:', err);
-
-        res.status(500).json({
-            message: 'Failed to retrieve picture symbols'
-        });
-    }
-});
-
-//4. create a new pic symbol
-router.post('/symbols', verifyTeacherToken, async (req, res) => {
-    const symbolName = (req.body.symbol_name || '').trim();
-    const categoryId = Number(req.body.category_id);
-    const imageName = (req.body.image_name || '').trim();
-    const description = (req.body.description || '').trim();
-
-    const audioId = req.body.audio_id ? Number(req.body.audio_id) : null;
-
-    // validate required fields
-    if (!symbolName || !imageName || !Number.isInteger(categoryId) || categoryId < 1) {
-        return res.status(400).json({
-            message: 'Symbol name, valid category ID and image are required'
-        });
-    }
-
-    // validate image filename
-    if (
-        path.basename(imageName) !== imageName || !/\.(png|jpg|jpeg|webp)$/i.test(imageName)
-    ) {
-        return res.status(400).json({
-            message: 'Invalid image filename'
-        });
-    }
-
-    // check whether image exists
-    const imageFullPath = path.join(SYMBOLS_DIR, imageName);
-
-    if (!fs.existsSync(imageFullPath)) {
-        return res.status(404).json({
-            message: 'Image file does not exist'
-        });
-    }
-
-    try {
-        // check whether category exists
-        const category = await db.sql`
-            SELECT category_id
-            FROM symbol_category
-            WHERE category_id = ${categoryId}
-        `;
-
-        if (category.length === 0) {
-            return res.status(404).json({
-                message: 'Category not found'
-            });
-        }
-
-        // check audio ID if provided
-        if (audioId !== null) {
-
-            if (!Number.isInteger(audioId) || audioId < 1) {
-                return res.status(400).json({
-                    message: 'Invalid audio ID'
-                });
+            if (err instanceof RequestError) {
+                return res.status(err.status).json({ message: err.message });
             }
 
-            const audio = await db.sql`
-                SELECT audio_id
-                FROM audio_asset
-                WHERE audio_id = ${audioId}
-            `;
-
-            if (audio.length === 0) {
-                return res.status(404).json({
-                    message: 'Audio asset not found'
-                });
-            }
-        }
-
-        // insert new picture symbol
-        const imagePath = `/symbols/${imageName}`;
-
-        const result = await db.sql`
-            INSERT INTO picture_symbol
-                (category_id, audio_id, symbol_name, image_path, description)
-            VALUES
-                (${categoryId}, ${audioId}, ${symbolName}, ${imagePath}, ${description || null})
-            RETURNING *
-        `;
-
-        res.status(201).json({
-            message: 'Picture symbol created successfully',
-            symbol: result[0]
-        });
-
-    } catch (err) {
-        console.error('Failed to create picture symbol:', err);
-        res.status(500).json({
-            message: 'Failed to create picture symbol'
-        });
-    }
-});
-
-//5. edit/update existing picture symbols
-router.put('/symbols/:id', verifyTeacherToken, async (req, res) => {
-    const symbolId= Number(req.params.id);
-    const symbolName = (req.body.symbol_name || '').trim();
-    const categoryId = Number(req.body.category_id);
-    const imageName = (req.body.image_name || '').trim();
-    const description = (req.body.description || '').trim();
-
-    const rawAudioId = req.body.audio_id;
-
-    const audioId =
-        rawAudioId === undefined || rawAudioId === null || rawAudioId === ''
-            ? null
-            : Number(rawAudioId);
-
-    // validate symbol ID
-    if (!Number.isInteger(symbolId) || symbolId < 1) {
-        return res.status(400).json({
-            message: 'Invalid symbol ID'
-        });
-    }
-
-    // validate required fields
-    if (!symbolName || !imageName || !Number.isInteger(categoryId) || categoryId < 1) {
-        return res.status(400).json({
-            message: 'Symbol name, valid category ID and image are required'
-        });
-    }
-
-    // validate image filename
-    if (
-        path.basename(imageName) !== imageName || imageName.includes('/') || imageName.includes('\\') || !/\.(png|jpg|jpeg|webp)$/i.test(imageName)
-    ) {
-        return res.status(400).json({
-            message: 'Invalid image filename'
-        });
-    }
-
-    // check whether image exists
-    const imageFullPath = path.join(SYMBOLS_DIR, imageName);
-
-    if (!fs.existsSync(imageFullPath)) {
-        return res.status(404).json({
-            message: 'Image file does not exist'
-        });
-    }
-
-    // validate audio ID if provided
-    if (audioId !== null && (!Number.isInteger(audioId) || audioId < 1)) {
-        return res.status(400).json({
-            message: 'Invalid audio ID'
-        });
-    }
-
-    try {
-
-        // check whether symbol exists
-        const existingSymbol = await db.sql`
-            SELECT symbol_id
-            FROM picture_symbol
-            WHERE symbol_id = ${symbolId}
-        `;
-
-        if (existingSymbol.length === 0) {
-            return res.status(404).json({
-                message: 'Picture symbol not found'
-            });
-        }
-
-        // check whether category exists
-        const category = await db.sql`
-            SELECT category_id
-            FROM symbol_category
-            WHERE category_id = ${categoryId}
-        `;
-
-        if (category.length === 0) {
-            return res.status(404).json({
-                message: 'Category not found'
-            });
-        }
-
-        // check audio ID if provided
-        if (audioId !== null) {
-            const audio = await db.sql`
-                SELECT audio_id
-                FROM audio_asset
-                WHERE audio_id = ${audioId}
-            `;
-
-            if (audio.length === 0) {
-                return res.status(404).json({
-                    message: 'Audio asset not found'
-                });
-            }
-        }
-
-        // update picture symbol
-        const imagePath = `/symbols/${imageName}`;
-
-        const result = await db.sql`
-            UPDATE picture_symbol
-            SET
-                category_id = ${categoryId},
-                audio_id = ${audioId},
-                symbol_name = ${symbolName},
-                image_path = ${imagePath},
-                description = ${description || null}
-            WHERE symbol_id = ${symbolId}
-            RETURNING *
-        `;
-
-        res.json({
-            message: 'Picture symbol updated successfully',
-            symbol : result[0]
-        });
-
-    } catch (err) {
-        console.error('Failed to update picture symbol:', err);
-
-        res.status(500).json({
-            message: 'Failed to update picture symbol'
-        });
-    }
-});
-
-//6. delete an existing picture symbol
-router.delete('/symbols/:id', verifyTeacherToken, async (req, res) => {
-    const symbolId = Number(req.params.id);
-
-    // validate symbol ID
-    if (!Number.isInteger(symbolId) || symbolId < 1) {
-        return res.status(400).json({
-            message: 'Invalid symbol ID'
-        });
-    }
-
-    try {
-        // check whether symbol exists
-        const existingSymbol = await db.sql`
-            SELECT symbol_id, symbol_name
-            FROM picture_symbol
-            WHERE symbol_id = ${symbolId}
-        `;
-
-        if (existingSymbol.length === 0) {
-            return res.status(404).json({
-                message: 'Picture symbol not found'
-            });
-        }
-
-        // delete picture symbol
-        const result = await db.sql`
-            DELETE FROM picture_symbol
-            WHERE symbol_id = ${symbolId}
-            RETURNING symbol_id, symbol_name
-        `;
-
-        res.json({
-            message: 'Picture symbol deleted successfully',
-            symbol: result[0]
-        });
-
-    } catch (err) {
-        console.error('Failed to delete picture symbol:', err);
-        res.status(500).json({
-            message: 'Failed to delete picture symbol'
-        });
-    }
-});
-
-//7. get all audio assets
-router.get('/audio', verifyTeacherToken, async (req, res) => {
-    try {
-        const audioAssets = await db.sql`
-            SELECT
-                audio_id AS id,
-                audio_type AS audioType,
-                file_path AS filePath,
-                duration_sec AS durationSec
-            FROM audio_asset
-            ORDER BY audio_id
-        `;
-
-        res.json(audioAssets);
-
-    } catch (err) {
-        console.error('Failed to fetch audio assets:', err);
-        res.status(500).json({
-            message: 'Failed to retrieve audio assets'
-        });
-    }
-});
-
-//8. upload a new audio asset
-router.post('/audio', verifyTeacherToken, (req, res, next) => {
-
-    uploadAudio.single('audio')(req, res, (err) => {
-
-        if (err) {
-            return res.status(400).json({
-                message: err.message
-            });
-        }
-
-        next();
-    });
-}, async (req, res) => {
-
-    // check whether an audio file was uploaded
-    if (!req.file) {
-        return res.status(400).json({
-            message: 'Audio file is required'
-        });
-    }
-
-    const rawDuration = req.body.duration_sec;
-
-    const durationSec =
-        rawDuration === undefined || rawDuration === ''
-            ? null
-            : Number(rawDuration);
-
-    // validate audio duration
-    if (
-        durationSec !== null && (!Number.isFinite(durationSec) || durationSec < 0)
-    ) {
-        fs.unlink(req.file.path, (err) => {
-            if (err)
-                console.error('Failed to remove uploaded file:', err);
-        });
-
-        return res.status(400).json({
-            message: 'Invalid audio duration'
-        });
-    }
-
-    try {
-
-        //generate audio file path
-        const filePath = `/uploads/audio/${req.file.filename}`;
-
-        // insert audio information into database
-        const result = await db.sql`
-            INSERT INTO audio_asset
-                (audio_type, file_path, duration_sec)
-            VALUES
-                ('Uploaded', ${filePath}, ${durationSec})
-            RETURNING
-                audio_id AS id,
-                audio_type AS audioType,
-                file_path AS filePath,
-                duration_sec AS durationSec
-        `;
-
-        res.status(201).json({
-            message: 'Audio asset uploaded successfully',
-            audio: result[0]
-        });
-
-    } catch (err) {
-        console.error('Failed to upload audio asset:', err);
-
-        // remove uploaded file if database insertion fails
-        fs.unlink(req.file.path, (unlinkErr) => {
-            if (unlinkErr) {
-                console.error('Failed to remove uploaded file:', unlinkErr);
-            }
-        });
-
-        res.status(500).json({
-            message: 'Failed to upload audio asset'
-        });
-    }
-});
-
-//9. update/edit existing audio asset
-router.put('/audio/:id', verifyTeacherToken, (req, res, next) => {
-    const audioId = Number(req.params.id);
-
-    //validate audio ID
-    if (!Number.isInteger(audioId) || audioId < 1) {
-        return res.status(400).json({
-            message: 'Invalid audio ID'
-        });
-    }
-
-    uploadAudio.single('audio')(req, res, (err) => {
-
-        if (err) {
-            return res.status(400).json({
-                message: err.message
-            });
-        }
-
-        next();
-    });
-}, async (req, res) => {
-
-    const audioId = Number(req.params.id);
-    const rawDuration = req.body?.duration_sec;
-    const hasDuration = rawDuration !== undefined;
-
-    const removeNewFile = () => {
-        if (req.file) {
-            fs.unlink(req.file.path, (err) => {
-                if (err) {
-                    console.error('Failed to remove uploaded file:', err);
-                }
-            });
+            console.error(`${req.method} ${req.originalUrl} failed:`, err);
+            res.status(500).json({ message: 'Something went wrong. Please try again.' });
         }
     };
+}
 
-    // validate duration if provided
-    let durationSec = null;
-    if(hasDuration) {
-        durationSec =
-            rawDuration === '' || rawDuration === null
-                ? null
-                : Number(rawDuration);
+function readId(value, label) {
+    const id = Number(value);
 
-        if (
-            durationSec !== null && (!Number.isFinite(durationSec) || durationSec < 0)
-        ) {
-            removeNewFile();
-
-            return res.status(400).json({
-                message: 'Invalid audio duration'
-            });
-        }
+    if (!Number.isInteger(id) || id < 1) {
+        throw new RequestError(400, `Invalid ${label} ID`);
     }
 
-    try {
+    return id;
+}
 
-        // check whether audio asset exists
-        const existingAudio = await db.sql`
-            SELECT
-                audio_id,
-                audio_type,
-                file_path,
-                duration_sec
-            FROM audio_asset
-            WHERE audio_id = ${audioId}
-        `;
+function readText(value) {
+    return typeof value === 'string' ? value.trim() : '';
+}
 
-        if (existingAudio.length === 0) {
-            removeNewFile();
-            return res.status(404).json({
-                message: 'Audio asset not found'
-            });
-        }
+async function findCategory(categoryId) {
+    const rows = await db.sql`
+        SELECT * FROM symbol_category WHERE category_id = ${categoryId}
+    `;
+    if (rows.length === 0) throw new RequestError(404, 'Category was not found');
+    return rows[0];
+}
 
-        const currentAudio = existingAudio[0];
+async function findSymbol(symbolId) {
+    const rows = await db.sql`
+        SELECT * FROM picture_symbol WHERE symbol_id = ${symbolId}
+    `;
+    if (rows.length === 0) throw new RequestError(404, 'Picture symbol not found');
+    return rows[0];
+}
 
-        // require at least one field to update
-        if(!req.file && !hasDuration) {
-            return res.status(400).json({
-                message: 'Audio file or duration is required'
-            });
-        }
+async function findAudio(audioId) {
+    const rows = await db.sql`
+        SELECT * FROM audio_asset WHERE audio_id = ${audioId}
+    `;
+    if (rows.length === 0) throw new RequestError(404, 'Audio asset not found');
+    return rows[0];
+}
 
-        // determine updated audio info
-        const audioType = req.file
-            ? 'Uploaded'
-            : currentAudio.audio_type;
+//validates the text fields used by both "add symbol" and "edit symbol"
+async function readSymbolForm(body) {
+    const name = readText(body.symbol_name);
+    const categoryId = readId(body.category_id, 'category');
+    const level = body.level || 'Beginner';
 
-        const filePath = req.file
-            ? `/uploads/audio/${req.file.filename}`
-            : currentAudio.file_path;
+    if (!name) throw new RequestError(400, 'Symbol name is required');
+    if (!LEVELS.includes(level)) throw new RequestError(400, 'Invalid communication level');
 
-        if (!hasDuration) {
-            durationSec = req.file
-                ? null
-                : currentAudio.duration_sec;
-        }
+    await findCategory(categoryId);
 
-        // update audio asset
-        const result = await db.sql`
-            UPDATE audio_asset
-            SET
-                audio_type = ${audioType},
-                file_path = ${filePath},
-                duration_sec = ${durationSec}
-            WHERE audio_id = ${audioId}
-            RETURNING
-                audio_id AS id,
-                audio_type AS audioType,
-                file_path AS filePath,
-                duration_sec AS durationSec
-        `;
+    return { name, categoryId, level, description: readText(body.description) || null };
+}
 
-        // remove old file only after successful db update
-        if (
-            req.file && currentAudio.file_path?.startsWith('/uploads/audio/')
-        ) {
-            const oldFileName = path.basename(currentAudio.file_path);
-            const oldFilePath = path.resolve(AUDIO_DIR, oldFileName);
+function readAudioType(body) {
+    return body?.audio_type === 'Recorded' ? 'Recorded' : 'Uploaded';
+}
 
-            if (
-                path.dirname(oldFilePath) === path.resolve(AUDIO_DIR) && oldFilePath !== req.file.path
-            ) {
-                fs.unlink(oldFilePath, (err) => {
-                    if (err && err.code !== "ENOENT") {
-                        console.error('Failed to remove old audio file:', err);
-                    }
-                });
-            }
-        }
+//returns the audio ID to link: a new file, no audio, or the current audio
+async function saveFormAudio(req, currentAudioId) {
+    const file = getFile(req, 'audio');
 
-        res.json({
-            message: 'Audio asset updated successfully',
-            audio: result[0]
-        });
-
-    } catch (err) {
-        console.error('Failed to update audio asset', err);
-
-        // remove new file if database update fails
-        removeNewFile();
-        res.status(500).json({
-            message: 'Failed to update audio asset'
-        });
-    }
-});
-
-//10. delete an existing audio asset
-router.delete('/audio/:id', verifyTeacherToken, async (req, res) => {
-    const audioId = Number(req.params.id);
-
-    // validate audio ID
-    if (!Number.isInteger(audioId) || audioId < 1) {
-        return res.status(400).json({
-            message: 'Invalid audio ID'
-        });
+    if (file) {
+        const rows = await db.sql`
+                INSERT INTO audio_asset (audio_type, file_path)
+                VALUES (${readAudioType(req.body)}, ${getPublicPath(file)})
+                RETURNING audio_id
+            `;
+            return rows[0].audio_id;
     }
 
-    try {
-        // check whether audio asset exists
-        const existingAudio = await db.sql`
-            SELECT
-                audio_id,
-                audio_type,
-                file_path
-            FROM audio_asset
-            WHERE audio_id = ${audioId}
-        `;
+    return req.body.remove_audio === 'true' ? null : currentAudioId;
+}
 
-        if (existingAudio.length === 0) {
-            return res.status(404).json({
-                message: 'Audio asset not found'
-            });
-        }
+//deletes an audio asset once nothing is linked to it anymore
+async function deleteAudioIfUnused(audioId) {
+    if (!audioId) return;
 
-        const currentAudio = existingAudio[0];
+    const links = await db.sql`
+        SELECT symbol_id FROM picture_symbol WHERE audio_id = ${audioId}
+        UNION ALL
+        SELECT symbol_id FROM personalised_symbol WHERE custom_audio_id = ${audioId}
+    `;
+    if (links.length > 0) return;
 
-        // delete audio asset from db
-        const result = await db.sql`
-            DELETE FROM audio_asset
-            WHERE audio_id = ${audioId}
-            RETURNING audio_id, audio_type, file_path
-        `;
+    const deleted = await db.sql`
+        DELETE FROM audio_asset WHERE audio_id = ${audioId} RETURNING file_path
+    `;
+    await removeFile(deleted[0]?.file_path);
+}
 
-        // remove physical uploaded audio file
-        let fileRemoved = false;
+//1. get all categories
+router.get('/categories', handle(async (req, res) => {
+    const categories = await db.sql`
+        SELECT
+            sc.category_id AS id,
+            sc.category_name AS name,
+            sc.description,
+            COUNT(ps.symbol_id) AS symbolCount
+        FROM symbol_category sc
+        LEFT JOIN picture_symbol ps ON ps.category_id = sc.category_id
+        GROUP BY sc.category_id, sc.category_name, sc.description
+        ORDER BY sc.category_name
+    `;
 
-        if (
-            currentAudio.file_path?.startsWith('/uploads/audio/')
-        ) {
-            const fileName = path.basename(currentAudio.file_path);
-            const audioFilePath = path.resolve(AUDIO_DIR, fileName);
+    res.json(categories);
+}));
 
-            if (path.dirname(audioFilePath) === path.resolve(AUDIO_DIR)) {
-                try {
-                    await fs.promises.unlink(audioFilePath);
-                    fileRemoved = true;
+// ignoredId lets a category keep its own name when it is edited
+async function readCategoryName(body, ignoredId) {
+    const name = readText(body?.category_name);
+    if (!name) throw new RequestError(400, 'Category name is required');
 
-                } catch (fileErr) {
-                    if (fileErr.code !== 'ENOENT') {
-                        console.error('Failed to remove audio file:', fileErr);
-                    }
-                }
-            }
-        }
+    const duplicate = await db.sql`
+        SELECT category_id FROM symbol_category
+        WHERE LOWER(category_name) = ${name.toLowerCase()}
+          AND category_id <> ${ignoredId}
+    `;
+    if (duplicate.length > 0) throw new RequestError(409, 'Category already exists');
 
-        res.json({
-            message: 'Audio asset deleted successfully',
-            audio: result[0],
-            fileRemoved
-        });
+    return name;
+}
 
-    } catch (err) {
-        console.error('Failed to delete audio asset:', err);
-        res.status(500).json({
-            message: 'Failed to delete audio asset'
-        });
+//2. create a category
+router.post('/categories', handle(async (req, res) => {
+    const name = await readCategoryName(req.body, 0);
+
+    await db.sql`
+        INSERT INTO symbol_category (category_name, description)
+        VALUES (${name}, ${readText(req.body.description) || null})
+    `;
+
+    res.status(201).json({ message: 'Category created successfully' });
+}));
+
+//3. rename a category
+router.put('/categories/:id', handle(async (req, res) => {
+    const categoryId = readId(req.params.id, 'category');
+    await findCategory(categoryId);
+    const name = await readCategoryName(req.body, categoryId);
+
+    await db.sql`
+        UPDATE symbol_category SET category_name = ${name}
+        WHERE category_id = ${categoryId}
+    `;
+
+    res.json({ message: 'Category renamed successfully'});
+}));
+
+//4. delete an empty category
+router.delete('/categories/:id', handle(async (req, res) => {
+    const categoryId = readId(req.params.id, 'category');
+    await findCategory(categoryId);
+
+    const symbols = await db.sql`
+        SELECT symbol_id FROM picture_symbol WHERE category_id = ${categoryId}
+    `;
+    if (symbols.length > 0) {
+        throw new RequestError(409, 'Move or delete the symbols in this category first');
     }
-});
+
+    await db.sql`DELETE FROM symbol_category WHERE category_id = ${categoryId}`;
+
+    res.json({ message: 'Category deleted successfully' });
+}));
+
+//5. get all picture symbols
+router.get('/symbols', handle(async (req, res) => {
+    const symbols = await db.sql`
+        SELECT
+            ps.symbol_id AS id,
+            ps.symbol_name AS name,
+            ps.category_id AS categoryId,
+            sc.category_name AS category,
+            ps.image_path AS imagePath,
+            ps.emoji,
+            ps.level,
+            ps.description,
+            aa.file_path AS audioPath
+        FROM picture_symbol ps
+        INNER JOIN symbol_category sc ON ps.category_id = sc.category_id
+        LEFT JOIN audio_asset aa ON ps.audio_id = aa.audio_id
+        ORDER BY ps.symbol_id
+    `;
+
+    res.json(symbols);
+}));
+
+//6. create a picture symbol
+router.post('/symbols', receiveMedia('image', 'audio'), handle(async (req, res) => {
+    const form = await readSymbolForm(req.body);
+    const image = getFile(req, 'image');
+
+    if (!image) throw new RequestError(400, 'Please choose a picture');
+
+    const audioId = await saveFormAudio(req, null);
+
+    await db.sql`
+        INSERT INTO picture_symbol
+            (category_id, audio_id, symbol_name, image_path, description, level)
+        VALUES
+            (${form.categoryId}, ${audioId}, ${form.name}, ${getPublicPath(image)},
+             ${form.description}, ${form.level})
+    `;
+
+    res.status(201).json({ message: 'Picture symbol created successfully' });
+}));
+
+//7. edit a picture symbol (keeps the old picture if no new one is chosen)
+router.put('/symbols/:id', receiveMedia('image', 'audio'), handle(async (req, res) => {
+    const symbolId = readId(req.params.id, 'symbol');
+    const current = await findSymbol(symbolId);
+    const form = await readSymbolForm(req.body);
+    const image = getFile(req, 'image');
+
+    const imagePath = image ? getPublicPath(image) : current.image_path;
+    const audioId = await saveFormAudio(req, current.audio_id);
+
+    await db.sql`
+        UPDATE picture_symbol
+        SET
+            category_id = ${form.categoryId},
+            audio_id = ${audioId},
+            symbol_name = ${form.name},
+            image_path = ${imagePath},
+            emoji = ${image ? null : current.emoji},
+            description = ${form.description},
+            level = ${form.level}
+        WHERE symbol_id = ${symbolId}
+    `;
+
+    // old files are removed only after the db is updated
+    if (image) await removeFile(current.image_path);
+    if (audioId !== current.audio_id) await deleteAudioIfUnused(current.audio_id);
+
+    res.json({ message: 'Picture symbol updated successfully' });
+}));
+
+// 8. delete a picture symbol
+router.delete('/symbols/:id', handle(async (req, res) => {
+    const symbolId = readId(req.params.id, 'symbol');
+    const symbol = await findSymbol(symbolId);
+
+    //deleting a used symbol would erase student history needed by module 5
+    const used = await db.sql`
+        SELECT symbol_id FROM symbol_selection WHERE symbol_id = ${symbolId}
+        UNION ALL
+        SELECT symbol_id FROM activity_option WHERE symbol_id = ${symbolId}
+        LIMIT 1
+    `;
+    if (used.length > 0) {
+        throw new RequestError(409, 'This symbol is part of student records or an activity, so it can only be edited');
+    }
+
+    const personalised = await db.sql`
+        DELETE FROM personalised_symbol WHERE symbol_id = ${symbolId}
+        RETURNING custom_audio_id
+    `;
+    await db.sql`DELETE FROM favourite_symbol WHERE symbol_id = ${symbolId}`;
+    await db.sql`DELETE FROM picture_symbol WHERE symbol_id = ${symbolId}`;
+
+    await removeFile(symbol.image_path);
+    await deleteAudioIfUnused(symbol.audio_id);
+    for (const row of personalised) await deleteAudioIfUnused(row.custom_audio_id);
+
+    res.json({ message: 'Picture symbol deleted successfully' });
+}));
+
+//9. get all audio files and where each one is used
+router.get('/audio', handle(async (req, res) => {
+    const audio = await db.sql`
+        SELECT
+            aa.audio_id AS id,
+            aa.audio_type AS audioType,
+            aa.file_path AS filePath,
+            ps.symbol_name AS symbolName,
+            st.name AS studentName
+        FROM audio_asset aa
+        LEFT JOIN personalised_symbol p ON p.custom_audio_id = aa.audio_id
+        LEFT JOIN student_profile st ON st.student_id = p.student_id
+        LEFT JOIN picture_symbol ps
+            ON ps.audio_id = aa.audio_id OR ps.symbol_id = p.symbol_id
+        ORDER BY aa.audio_id
+    `;
+
+    res.json(audio);
+}));
+
+//10. replace an audio file
+router.put('/audio/:id', receiveMedia('audio'), handle(async (req, res) => {
+    const audioId = readId(req.params.id, 'audio');
+    const current = await findAudio(audioId);
+    const file = getFile(req, 'audio');
+
+    if (!file) throw new RequestError(400, 'Please choose or record an audio file');
+
+    await db.sql`
+        UPDATE audio_asset
+        SET
+            audio_type = ${readAudioType(req.body)},
+            file_path = ${getPublicPath(file)},
+            duration_sec = NULL
+        WHERE audio_id = ${audioId}
+    `;
+    await removeFile(current.file_path);
+
+    res.json({ message: 'Audio file replaced successfully' });
+}));
+
+//11. delete an audio file
+router.delete('/audio/:id', handle(async (req, res) => {
+    const audioId = readId(req.params.id, 'audio');
+    await findAudio(audioId);
+
+    await db.sql`UPDATE picture_symbol SET audio_id = NULL WHERE audio_id = ${audioId}`;
+    // removing a personalisation without a custom label
+    await db.sql`
+        DELETE FROM personalised_symbol
+        WHERE custom_audio_id = ${audioId} AND custom_label IS NULL
+    `;
+    await db.sql`
+        UPDATE personalised_symbol SET custom_audio_id = NULL
+        WHERE custom_audio_id = ${audioId}
+    `;
+    await deleteAudioIfUnused(audioId);
+
+    res.json({ message: 'Audio file deleted successfully' });
+}));
+
+//12. get the personalised symbols of all students
+router.get('/personalised', handle(async (req, res) => {
+    const personalised = await db.sql`
+        SELECT
+            p.personalisation_id AS id,
+            p.student_id AS studentId,
+            p.symbol_id AS symbolId,
+            p.custom_label AS customLabel,
+            aa.file_path AS audioPath
+        FROM personalised_symbol p
+        LEFT JOIN audio_asset aa ON p.custom_audio_id = aa.audio_id
+    `;
+
+    res.json(personalised);
+}));
+
+async function findPersonalised(studentId, symbolId) {
+    const rows = await db.sql`
+        SELECT * FROM personalised_symbol
+        WHERE student_id = ${studentId} AND symbol_id = ${symbolId}
+    `;
+    return rows[0];
+}
+
+//13. create or update one student's version of a symbol
+router.put('/personalised/:studentId/:symbolId', receiveMedia('audio'), handle(async (req, res) => {
+    const studentId = readId(req.params.studentId, 'student');
+    const symbolId = readId(req.params.symbolId, 'symbol');
+    const label = readText(req.body.custom_label) || null;
+
+    await findSymbol(symbolId);
+    const student = await db.sql`
+        SELECT student_id FROM student_profile WHERE student_id = ${studentId}
+    `;
+    if (student.length === 0) throw new RequestError(404, 'Student not found');
+
+    const current = await findPersonalised(studentId, symbolId);
+    const currentAudioId = current?.custom_audio_id ?? null;
+    const keepsAudio = currentAudioId && req.body.remove_audio !== 'true';
+
+    if (!label && !getFile(req, 'audio') && !keepsAudio) {
+        throw new RequestError(400, 'Enter a custom label or add custom audio');
+    }
+    
+    const audioId = await saveFormAudio(req, currentAudioId);
+
+    if (current) {
+        await db.sql`
+            UPDATE personalised_symbol
+            SET custom_label = ${label}, custom_audio_id = ${audioId}
+            WHERE personalisation_id = ${current.personalisation_id}
+        `;
+        if (audioId !== currentAudioId) await deleteAudioIfUnused(currentAudioId);
+    } else {
+        await db.sql`
+            INSERT INTO personalised_symbol
+                (student_id, symbol_id, custom_label, custom_audio_id)
+            VALUES (${studentId}, ${symbolId}, ${label}, ${audioId})
+        `;
+    }
+
+    res.json({ message: 'Symbol personalised successfully' });
+}));
+
+//14. go back to the original symbol for one student
+router.delete('/personalised/:studentId/:symbolId', handle(async (req, res) => {
+    const studentId = readId(req.params.studentId, 'student');
+    const symbolId = readId(req.params.symbolId, 'symbol');
+    const current = await findPersonalised(studentId, symbolId);
+
+    if (!current) throw new RequestError(404, 'This symbol is not personalised');
+
+    await db.sql`
+        DELETE FROM personalised_symbol
+        WHERE personalisation_id = ${current.personalisation_id}
+    `;
+
+    await deleteAudioIfUnused(current.custom_audio_id);
+
+    res.json({ message: 'Personalisation removed successfully' });
+}));
 
 module.exports = router;
