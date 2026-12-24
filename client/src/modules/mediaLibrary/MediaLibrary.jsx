@@ -281,7 +281,7 @@ export default function MediaLibrary() {
           </div>
           <div className="ml-header-actions">
             <button className="ml-btn ml-btn-light" onClick={() => navigate('/teacher/profiles')}>
-              ← Student Profiles
+              Student Profiles
             </button>
             <button className="ml-btn ml-btn-light" onClick={() => navigate('/')}>
               Child View

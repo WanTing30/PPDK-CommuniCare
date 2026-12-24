@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import './CommunicationBoard.css';
 
 import {
-  DndContext,
+  DndContext, //provide the drag and drop context
   closestCenter,
-  PointerSensor,
-  TouchSensor,
+  PointerSensor, //for computer
+  TouchSensor, //for touchscreen
   useSensor,
   useSensors
 } from '@dnd-kit/core';
@@ -13,10 +14,25 @@ import {
 import {
   SortableContext,
   arrayMove,
-  horizontalListSortingStrategy
+  horizontalListSortingStrategy //support horizontal reordering
 } from '@dnd-kit/sortable';
 
 import SortableItem from './components/SortableItem';
+
+const AVATAR_THEMES = [
+  'linear-gradient(135deg, #34d399 0%, #0d9488 100%)',
+  'linear-gradient(135deg, #60a5fa 0%, #2563eb 100%)',
+  'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+  'linear-gradient(135deg, #f472b6 0%, #db2777 100%)',
+  'linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%)'
+];
+
+const getInitials = (name = '') => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+};
 
 function CommunicationBoard(){
   const [sessionId, setSessionId] = useState(null);
@@ -32,93 +48,130 @@ function CommunicationBoard(){
   const symbolSize = activeStudent?.symbol_size || 'Large';
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [sentence, setSentence] = useState([]);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
   
-  const sensors = useSensors(
+  const sensors = useSensors( //to configure the drag sensor
   useSensor(PointerSensor),
   useSensor(TouchSensor, {
-    activationConstraint: {
-      delay: 150,
+    activationConstraint: { //avoid accidental dragging 
+      delay: 150, //touch activation delay of 150ms with tolerance of 5 pixels 
       tolerance: 5
     }
     })
   );
+
   const [favourites, setFavourites] = useState(() => {
     const savedFavourites = localStorage.getItem('favourites');
 
     return savedFavourites ? JSON.parse(savedFavourites) : [];
   });
 
+  useEffect(() => {
+    const startSession = async () => {
+      if (!activeStudent?.student_id) return;
+
+      try {
+        // Reuse the same request if Strict Mode runs the effect twice.
+        if (!sessionPromiseRef.current) {
+          sessionPromiseRef.current = fetch(
+            'http://localhost:5000/api/communication-board/sessions',
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                student_id: activeStudent.student_id
+              })
+            }
+          ).then(async (response) => {
+            if (!response.ok) {
+              throw new Error('Failed to start session');
+            }
+
+            const data = await response.json();
+            return data.session_id;
+          });
+        }
+
+        const id = await sessionPromiseRef.current;
+
+        sessionIdRef.current = id;
+        setSessionId(id);
+
+        console.log('Session started:', id);
+
+      } catch (error) {
+        console.error('Session error:', error);
+        sessionPromiseRef.current = null;
+      }
+    };
+
+    startSession();
 
  
+return () => {
+  const id = sessionIdRef.current;
 
-useEffect(() => {
-  const startSession = async () => {
-    if (!activeStudent?.student_id) return;
-
-    try {
-      // Reuse the same request if Strict Mode runs the effect twice.
-      if (!sessionPromiseRef.current) {
-        sessionPromiseRef.current = fetch(
-          'http://localhost:5000/api/communication-board/sessions',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              student_id: activeStudent.student_id
-            })
-          }
-        ).then(async (response) => {
-          if (!response.ok) {
-            throw new Error('Failed to start session');
-          }
-
-          const data = await response.json();
-          return data.session_id;
-        });
-      }
-
-      const id = await sessionPromiseRef.current;
-
-      sessionIdRef.current = id;
-      setSessionId(id);
-
-      console.log('Session started:', id);
-
-    } catch (error) {
-      console.error('Session error:', error);
-      sessionPromiseRef.current = null;
-    }
-  };
-
-  startSession();
-
-  return () => {
-    const id = sessionIdRef.current;
-
-    if (id) {
+  if (id) {
+    if (navigator.onLine) {
       fetch(
         `http://localhost:5000/api/communication-board/sessions/${id}/end`,
         {
           method: 'PATCH',
           keepalive: true
         }
-      ).catch(console.error);
+      ).catch((error) => {
+        console.error('Failed to end session:', error);
+      });
+    } else {
+      const pendingSessions = JSON.parse(
+        localStorage.getItem('pendingSessions') || '[]'
+      );
 
-      sessionIdRef.current = null;
-      sessionPromiseRef.current = null;
+      pendingSessions.push({
+        session_id: id,
+        student_id: activeStudent.student_id,
+        end_time: new Date().toISOString()
+      });
+
+      localStorage.setItem(
+        'pendingSessions',
+        JSON.stringify(pendingSessions)
+      );
+
+      console.log('Session end queued for syncing:', id);
     }
-  };
-}, [activeStudent?.student_id]);
 
+    sessionIdRef.current = null;
+    sessionPromiseRef.current = null;
+  }
+};
+
+  }, [activeStudent?.student_id]);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('favourites', JSON.stringify(favourites));
   }, [favourites]);
 
-  useEffect(() => {
+
+useEffect(() => {
   const fetchSymbols = async () => {
+    const CACHE_KEY = 'communicationSymbols';
+
     try {
       const response = await fetch(
         'http://localhost:5000/api/communication-board/symbols'
@@ -130,8 +183,6 @@ useEffect(() => {
 
       const data = await response.json();
 
-      // Convert database column names into the format
-      // already used by your React components
       const formattedSymbols = data.map((symbol) => ({
         id: symbol.symbol_id,
         name: symbol.symbol_name,
@@ -141,11 +192,32 @@ useEffect(() => {
         category: symbol.category_name
       }));
 
+      // Save the latest symbols locally
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify(formattedSymbols)
+      );
+
       setSymbols(formattedSymbols);
+      setError('');
+
+      console.log('Symbols loaded from database and cached.');
 
     } catch (err) {
-      console.error('Error fetching symbols:', err);
-      setError('Unable to load communication symbols.');
+      console.error('Online fetch failed:', err);
+
+      // Try loading previously cached symbols
+      const cachedSymbols = localStorage.getItem(CACHE_KEY);
+
+      if (cachedSymbols) {
+        setSymbols(JSON.parse(cachedSymbols));
+        setError('');
+
+        console.log('Symbols loaded from local cache.');
+      } else {
+        setError('Unable to load communication symbols.');
+      }
+
     } finally {
       setLoading(false);
     }
@@ -154,234 +226,343 @@ useEffect(() => {
   fetchSymbols();
 }, []);
 
-const levelOrder = {
-  Beginner: 1,
-  Intermediate: 2,
-  Advanced: 3
-};
 
-const currentLevel = levelOrder[studentLevel] || 1;
+  const levelOrder = {
+    Beginner: 1,
+    Intermediate: 2,
+    Advanced: 3
+  };
 
-const levelSymbols = symbols.filter(
-  (symbol) => levelOrder[symbol.level] <= currentLevel
-);
+  const currentLevel = levelOrder[studentLevel] || 1;
 
-const filteredSymbols =
-  selectedCategory === 'All'
-    ? levelSymbols
-    : selectedCategory === 'Favourites'
-    ? levelSymbols.filter((symbol) => favourites.includes(symbol.id))
-    : levelSymbols.filter(
-        (symbol) => symbol.category === selectedCategory
-      );
+  const levelSymbols = symbols.filter(
+    (symbol) => levelOrder[symbol.level] <= currentLevel
+  );
 
-      const categories = [
-  'All',
-  'Favourites',
-  ...new Set(symbols.map((symbol) => symbol.category))
-];
-      
+  const filteredSymbols =
+    selectedCategory === 'All'
+      ? levelSymbols
+      : selectedCategory === 'Favourites'
+      ? levelSymbols.filter((symbol) => favourites.includes(symbol.id))
+      : levelSymbols.filter(
+          (symbol) => symbol.category === selectedCategory
+        );
 
-const addSymbol = async (symbol) => {
-  // Add symbol to Sentence Builder
-  setSentence((prev) => [
-    ...prev,
-    { ...symbol, sentenceId: crypto.randomUUID() }
-  ]);
+        const categories = [
+    'All',
+    'Favourites',
+    ...new Set(symbols.map((symbol) => symbol.category))
+  ];
+        
 
-  // Speak selected symbol
-  const speech = new SpeechSynthesisUtterance(symbol.name);
-  window.speechSynthesis.speak(speech);
+  const addSymbol = async (symbol) => {
+      // Add symbol to Sentence Builder
+      setSentence((prev) => [
+        ...prev,
+        { ...symbol, sentenceId: crypto.randomUUID() }
+      ]);
 
-  // Save selection to database
- let activeSessionId = sessionIdRef.current;
+      // Speak selected symbol
+      const speech = new SpeechSynthesisUtterance(symbol.name); //create the text that should be spoken
+      window.speechSynthesis.speak(speech); //play the spoken output 
 
-if (!activeSessionId && sessionPromiseRef.current) {
-  activeSessionId = await sessionPromiseRef.current;
-}
-
-if (!activeSessionId) {
-  console.error('No active communication session');
-  return;
-}
-
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/communication-board/sessions/${activeSessionId}/selections`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          symbol_id: symbol.id
-        })
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error('Failed to save symbol selection');
+    
+    // If offline, save selection locally
+    if (!navigator.onLine) {
+      queueOfflineSelection(symbol);
+      return;
     }
 
-    const data = await response.json();
-    console.log('Symbol saved:', data);
+    let activeSessionId = sessionIdRef.current;
 
-  } catch (error) {
-    console.error('Symbol saving error:', error);
+    try {
+      if (!activeSessionId && sessionPromiseRef.current) {
+        activeSessionId = await sessionPromiseRef.current;
+      }
+
+      if (!activeSessionId) {
+        queueOfflineSelection(symbol);
+        return;
+      }
+
+      const response = await fetch(
+        `http://localhost:5000/api/communication-board/sessions/${activeSessionId}/selections`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            symbol_id: symbol.id
+          })
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to save symbol selection');
+      }
+
+      const data = await response.json();
+      console.log('Symbol saved:', data);
+
+    } catch (error) {
+      console.error('Symbol saving error:', error);
+      queueOfflineSelection(symbol);
+    }
+
+  };
+
+
+
+const queueOfflineSelection = (symbol) => {
+  const pendingSelections = JSON.parse(
+    localStorage.getItem('pendingSelections') || '[]'
+  );
+
+  const newSelection = {
+    queue_id: crypto.randomUUID(),
+    student_id: activeStudent.student_id,
+    session_id: sessionIdRef.current,
+    symbol_id: symbol.id,
+    selected_at: new Date().toISOString()
+  };
+
+  pendingSelections.push(newSelection);
+
+  localStorage.setItem(
+    'pendingSelections',
+    JSON.stringify(pendingSelections)
+  );
+
+  console.log('Selection queued for syncing:', newSelection);
+
+  if (!newSelection.session_id) {
+    console.warn('No active session ID saved for this selection!');
   }
 };
 
 
-  const toggleFavourites = (id) => {
-    setFavourites((prev) => prev.includes(id)? 
-    prev.filter((favId) => favId !== id): [...prev,id]);
+    const toggleFavourites = (id) => {
+      setFavourites((prev) => prev.includes(id)? 
+      prev.filter((favId) => favId !== id): [...prev,id]);
+    };
+
+    const clearSentence = () => {
+      setSentence([]);
+    };
+
+  const handleDragEnd = (event) => {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id) return;
+
+    setSentence((items) => {
+      const oldIndex = items.findIndex(
+        (item) => item.sentenceId === active.id
+      );
+
+      const newIndex = items.findIndex(
+        (item) => item.sentenceId === over.id
+      );
+
+      return arrayMove(items, oldIndex, newIndex);
+    });
   };
 
-  const clearSentence = () => {
-    setSentence([]);
-  };
+    const speakSentence = () => {
+      if (sentence.length === 0) return;
 
-const handleDragEnd = (event) => {
-  const { active, over } = event;
+      const message = sentence.map((item) => item.name).join(' ');
 
-  if (!over || active.id === over.id) return;
+      const speech = new SpeechSynthesisUtterance(message);
+      window.speechSynthesis.speak(speech);
+    };
 
-  setSentence((items) => {
-    const oldIndex = items.findIndex(
-      (item) => item.sentenceId === active.id
-    );
-
-    const newIndex = items.findIndex(
-      (item) => item.sentenceId === over.id
-    );
-
-    return arrayMove(items, oldIndex, newIndex);
-  });
-};
-
-  const speakSentence = () => {
-    if (sentence.length === 0) return;
-
-    const message = sentence.map((item) => item.name).join(' ');
-
-    const speech = new SpeechSynthesisUtterance(message);
-    window.speechSynthesis.speak(speech);
-  };
+    const studentAvatarBg =
+    AVATAR_THEMES[(activeStudent?.student_id || 0) % AVATAR_THEMES.length];
+  const hasPhoto =
+    activeStudent?.avatar_path && activeStudent.avatar_path.startsWith('http');
 
   return (
     <div className="app">
-      <header className='header'>
-        <div className="header-content">
-          <div className="header-title">
-            <h1>My Communication Board</h1>
-            <p>Choose a picture to express yourself</p>
+      {/* Soft Aurora Background Orbs (matches ProfileSelect) */}
+      <div className="aurora-orb aurora-mint" />
+      <div className="aurora-orb aurora-peach" />
+      <div className="aurora-orb aurora-sky" />
+
+      {/* Top Navigation Bar */}
+      <header className="top-bar">
+        <div className="top-bar-left">
+          <Link to="/" className="glass-pill nav-back-link">
+            <span className="nav-arrow">←</span>
+            <span>Back</span>
+          </Link>
+        </div>
+
+        <div className="top-bar-right">
+          <div className="glass-pill student-profile">
+            <div
+              className="student-avatar-circle"
+              style={{ background: hasPhoto ? '#f5f5f7' : studentAvatarBg }}
+            >
+              {hasPhoto ? (
+                <img
+                  src={activeStudent.avatar_path}
+                  alt={activeStudent.name}
+                  className="student-avatar-img"
+                />
+              ) : (
+                <span>{getInitials(activeStudent?.name || 'Student')}</span>
+              )}
+            </div>
+            <div className="student-meta">
+              <span className="student-name">
+                {activeStudent?.name || 'Student'}
+              </span>
+              <span className="student-level">{studentLevel}</span>
+            </div>
           </div>
 
-          <div className="student-profile">
-            <span className="student-avatar">🧒</span>
-            <span className="student-name">
-              {activeStudent?.name || 'Student'}
-            </span>
+          <div
+            className={`glass-pill connection-status ${
+              isOnline ? 'online' : 'offline'
+            }`}
+            role="status"
+          >
+            <span className="status-dot" />
+            <span>{isOnline ? 'Online' : 'Offline'}</span>
           </div>
         </div>
       </header>
 
-      {loading && <p>Loading symbols...</p>}
+      {/* Hero Heading */}
+      <div className="hero-header">
+        <h1>My Communication Board</h1>
+        <p>Tap a picture to build a sentence and express yourself.</p>
+      </div>
 
+      {loading && <p className="state-message">Loading symbols…</p>}
       {error && <p className="error-message">{error}</p>}
 
-      <main className='container'>
-        <section className='sentence-section'>
-          <h2>My Sentence</h2>
+      <main className="container">
+        {/* Sentence Builder Card */}
+        <section className="glass-card sentence-section">
+          <div className="section-header">
+            <h2>My Sentence</h2>
+            <div className="sentence-actions">
+              <button
+                className="speak-btn"
+                onClick={speakSentence}
+                disabled={sentence.length === 0}
+              >
+                Speak
+              </button>
+              <button
+                className="clear-btn"
+                onClick={clearSentence}
+                disabled={sentence.length === 0}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
 
-      <div className='sentences-box'>
-  {
-    sentence.length === 0 ? (
-      <p className='placeholder'>
-        Your selected pictures will appear here...
-      </p>
-    ) : (
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext
-          items={sentence.map((item) => item.sentenceId)}
-          strategy={horizontalListSortingStrategy}
-        >
-          {sentence.map((item, index) => (
-            <SortableItem
-              key={item.sentenceId}
-              item={item}
-              index={index}
-              sentence={sentence}
-              setSentence={setSentence}
-            />
-          ))}
-        </SortableContext>
-      </DndContext>
-    )
-  }
-</div>
-          <div className='sentence-actions'>
-            <button className='speak-btn' onClick={speakSentence}>
-              🔊 Speak
-            </button>
-            <button className='clear-btn' onClick={clearSentence}>
-              ✖ Clear
-            </button>
+          <div className="sentences-box">
+            {sentence.length === 0 ? (
+              <p className="placeholder">
+                Your selected pictures will appear here…
+              </p>
+            ) : (
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={sentence.map((item) => item.sentenceId)}
+                  strategy={horizontalListSortingStrategy}
+                >
+                  {sentence.map((item, index) => (
+                    <SortableItem
+                      key={item.sentenceId}
+                      item={item}
+                      index={index}
+                      sentence={sentence}
+                      setSentence={setSentence}
+                    />
+                  ))}
+                </SortableContext>
+              </DndContext>
+            )}
           </div>
         </section>
-        
-        <section className='board-section'>
-          <h2>Choose a Category</h2>
 
+        {/* Categories & Symbols Card */}
+        <section className="glass-card board-section">
+          <h2>Choose a Category</h2>
           <div className="categories">
-            {
-              categories.map((category) => (
-                <button key ={category} className={selectedCategory === category ? 'category active' : 'category'}
-                  onClick={() => setSelectedCategory(category)}>
-                    {category}
-                  </button>
-              ))
-            }
+            {categories.map((category) => (
+              <button
+                key={category}
+                className={
+                  selectedCategory === category ? 'category active' : 'category'
+                }
+                onClick={() => setSelectedCategory(category)}
+              >
+                {category}
+              </button>
+            ))}
           </div>
 
           <h2>Choose a Picture</h2>
 
-          <div className='symbol-grid'>
-            {
-              !loading && !error && filteredSymbols.map((symbol) => (
-                <div className={`symbol-card ${symbolSize.toLowerCase()}`} key={symbol.id}>
-                  <button className='favourite-btn' onClick={() => toggleFavourites(symbol.id)}>
-                    {favourites.includes(symbol.id) ? '⭐' : '☆' }
-                  </button>
+          {!loading && !error && filteredSymbols.length === 0 ? (
+            <div className="empty-symbols">
+              No symbols available in <strong>{selectedCategory}</strong> for{' '}
+              <strong>{studentLevel}</strong> level.
+            </div>
+          ) : (
+            <div className="symbol-grid">
+              {!loading &&
+                !error &&
+                filteredSymbols.map((symbol) => (
+                  <div
+                    className={`symbol-card ${symbolSize.toLowerCase()}`}
+                    key={symbol.id}
+                  >
+                    <button
+                      className={`favourite-btn ${
+                        favourites.includes(symbol.id) ? 'is-fav' : ''
+                      }`}
+                      onClick={() => toggleFavourites(symbol.id)}
+                      aria-label={`Favourite ${symbol.name}`}
+                    >
+                      {favourites.includes(symbol.id) ? '★' : '☆'}
+                    </button>
 
-                  <button className='symbol-content' onClick={() => addSymbol(symbol)}>
-                    {/*<img
-                      src={symbol.image}
-                      className="symbol-image"
-                    />*/}
-                      {symbol.image ? (
-                      <img
-                        src={symbol.image}
-                        className="symbol-image"
-                      />
-                    ) : (
-                      <span className="symbol-emoji">{symbol.emoji}</span>
-                    )}
-                   
-                    <span className="symbol-name">{symbol.name}</span>
-                  </button>
-                </div>
-              )) 
-            }
-          </div>
+                    <button
+                      className="symbol-content"
+                      onClick={() => addSymbol(symbol)}
+                    >
+                      {symbol.emoji ? (
+                        <span className="symbol-emoji">{symbol.emoji}</span>
+                      ) : symbol.image ? (
+                        <img
+                          src={symbol.image}
+                          alt={symbol.name}
+                          className="symbol-image"
+                        />
+                      ) : null}
+                      <span className="symbol-name">{symbol.name}</span>
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
         </section>
       </main>
     </div>
-  )
+  );
 }
 
 export default CommunicationBoard;
