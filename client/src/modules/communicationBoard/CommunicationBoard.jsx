@@ -663,14 +663,24 @@ const queueOfflineSelection = (symbol) => {
                   items={sentence.map((item) => item.sentenceId)}
                   strategy={horizontalListSortingStrategy}
                 >
-                  {sentence.map((item, index) => (
-                    <SortableItem
-                      key={item.sentenceId}
-                      item={item}
-                      index={index}
-                      sentence={sentence}
-                      setSentence={setSentence}
-                    />
+                  {sentence.map((item) => (
+                    <div className="sentence-item" key={item.sentenceId}>
+                      {item.emoji ? (
+                        <span className="sentence-image">{item.emoji}</span>
+                      ) : (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="sentence-image"
+                        />
+                      )}
+
+                      <span>{item.name}</span>
+
+                      <button onClick={() => removeSymbol(item.sentenceId)}>
+                        ×
+                      </button>
+                    </div>
                   ))}
                 </SortableContext>
               </DndContext>
@@ -678,69 +688,85 @@ const queueOfflineSelection = (symbol) => {
           </div>
         </section>
 
-        {/* Categories & Symbols Card */}
-        <section className="glass-card board-section">
-          <h2>Choose a Category</h2>
-          <div className="categories">
-            {categories.map((category) => (
-              <button
-                key={category}
-                className={
-                  selectedCategory === category ? 'category active' : 'category'
-                }
-                onClick={() => setSelectedCategory(category)}
+        
+{/* Categories & Symbols Card */}
+<section className="glass-card board-section">
+
+  {/* LEFT: Category Sidebar */}
+  <div className="category-sidebar">
+    <h2>Categories 🌈</h2>
+
+    <div className="categories">
+      {categories.map((category) => (
+        <button
+          key={category}
+          className={
+            selectedCategory === category ? 'category active' : 'category'
+          }
+          onClick={() => setSelectedCategory(category)}
+        >
+          {category}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  {/* RIGHT: Symbol Display */}
+  <div className="symbol-panel">
+    <h2>Choose a Picture ✨</h2>
+
+    {/* ONLY THIS AREA WILL SCROLL */}
+    <div className="symbol-scroll-area">
+
+      {!loading && !error && filteredSymbols.length === 0 ? (
+        <div className="empty-symbols">
+          No symbols available in <strong>{selectedCategory}</strong> for{' '}
+          <strong>{studentLevel}</strong> level.
+        </div>
+      ) : (
+        <div className="symbol-grid">
+          {!loading &&
+            !error &&
+            filteredSymbols.map((symbol) => (
+              <div
+                className={`symbol-card ${symbolSize.toLowerCase()}`}
+                key={symbol.id}
               >
-                {category}
-              </button>
+                <button
+                  className={`favourite-btn ${
+                    favourites.includes(symbol.id) ? 'is-fav' : ''
+                  }`}
+                  onClick={() => toggleFavourites(symbol.id)}
+                  aria-label={`Favourite ${symbol.name}`}
+                >
+                  {favourites.includes(symbol.id) ? '★' : '☆'}
+                </button>
+
+                <button
+                  className="symbol-content"
+                  onClick={() => addSymbol(symbol)}
+                >
+                  {symbol.emoji ? (
+                    <span className="symbol-emoji">{symbol.emoji}</span>
+                  ) : symbol.image ? (
+                    <img
+                      src={symbol.image}
+                      alt={symbol.name}
+                      className="symbol-image"
+                    />
+                  ) : null}
+
+                  <span className="symbol-name">{symbol.name}</span>
+                </button>
+              </div>
             ))}
-          </div>
+        </div>
+      )}
+    </div>
+  </div>
 
-          <h2>Choose a Picture</h2>
+</section>
 
-          {!loading && !error && filteredSymbols.length === 0 ? (
-            <div className="empty-symbols">
-              No symbols available in <strong>{selectedCategory}</strong> for{' '}
-              <strong>{studentLevel}</strong> level.
-            </div>
-          ) : (
-            <div className="symbol-grid">
-              {!loading &&
-                !error &&
-                filteredSymbols.map((symbol) => (
-                  <div
-                    className={`symbol-card ${symbolSize.toLowerCase()}`}
-                    key={symbol.id}
-                  >
-                    <button
-                      className={`favourite-btn ${
-                        favourites.includes(symbol.id) ? 'is-fav' : ''
-                      }`}
-                      onClick={() => toggleFavourites(symbol.id)}
-                      aria-label={`Favourite ${symbol.name}`}
-                    >
-                      {favourites.includes(symbol.id) ? '★' : '☆'}
-                    </button>
-
-                    <button
-                      className="symbol-content"
-                      onClick={() => addSymbol(symbol)}
-                    >
-                      {symbol.emoji ? (
-                        <span className="symbol-emoji">{symbol.emoji}</span>
-                      ) : symbol.image ? (
-                        <img
-                          src={symbol.image}
-                          alt={symbol.name}
-                          className="symbol-image"
-                        />
-                      ) : null}
-                      <span className="symbol-name">{symbol.name}</span>
-                    </button>
-                  </div>
-                ))}
-            </div>
-          )}
-        </section>
       </main>
     </div>
   );
