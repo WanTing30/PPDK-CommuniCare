@@ -61,10 +61,16 @@ function CommunicationBoard(){
     })
   );
 
-  const [favourites, setFavourites] = useState(() => {
-    const savedFavourites = localStorage.getItem('favourites');
+  const studentId = Number(activeStudent?.student_id);
 
-    return savedFavourites ? JSON.parse(savedFavourites) : [];
+  const favouriteCacheKey = `favourites_${studentId}`;
+
+  const [favourites, setFavourites] = useState(() => {
+    const saved = localStorage.getItem(
+      `favourites_${Number(activeStudent?.student_id)}`
+    );
+
+    return saved ? JSON.parse(saved) : [];
   });
 
   useEffect(() => {
@@ -165,8 +171,70 @@ return () => {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('favourites', JSON.stringify(favourites));
-  }, [favourites]);
+    const fetchFavourites = async () => {
+      if (!studentId) return;
+
+      try {
+        const response = await fetch(
+          `http://localhost:5000/api/communication-board/favourites/${studentId}`
+        );
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch favourites');
+        }
+
+        const data = await response.json();
+
+        let favouriteIds = data.map(
+          (item) => Number(item.symbol_id)
+        );
+
+        // Apply any unsynced offline changes on top of database data
+        const pending = JSON.parse(
+          localStorage.getItem('pendingFavourites') || '[]'
+        );
+
+        const studentPending = pending.filter(
+          (item) => Number(item.student_id) === studentId
+        );
+
+        studentPending.forEach((item) => {
+          if (item.is_favourite) {
+            if (!favouriteIds.includes(Number(item.symbol_id))) {
+              favouriteIds.push(Number(item.symbol_id));
+            }
+          } else {
+            favouriteIds = favouriteIds.filter(
+              (id) => id !== Number(item.symbol_id)
+            );
+          }
+        });
+
+        setFavourites(favouriteIds);
+
+        console.log('Favourites loaded:', favouriteIds);
+
+      } catch (error) {
+        console.error('Could not fetch favourites:', error);
+
+        // Use the student's local cache if database is unavailable
+        const cached = localStorage.getItem(favouriteCacheKey);
+
+        if (cached) {
+          setFavourites(JSON.parse(cached));
+        }
+      }
+    };
+
+    fetchFavourites();
+  }, [studentId]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      favouriteCacheKey,
+      JSON.stringify(favourites)
+    );
+  }, [favourites, favouriteCacheKey]);
 
 
 useEffect(() => {
@@ -380,10 +448,85 @@ const queueOfflineSelection = (symbol) => {
 };
 
 
-    const toggleFavourites = (id) => {
-      setFavourites((prev) => prev.includes(id)? 
-      prev.filter((favId) => favId !== id): [...prev,id]);
+  const toggleFavourites = async (id) => {
+    if (!studentId) return;
+
+    const isCurrentlyFavourite = favourites.includes(id);
+    const shouldBeFavourite = !isCurrentlyFavourite;
+
+    // Update UI immediately
+    const updatedFavourites = shouldBeFavourite
+      ? [...favourites, id]
+      : favourites.filter((favId) => favId !== id);
+
+    setFavourites(updatedFavourites);
+
+    const saveToQueue = () => {
+      const pending = JSON.parse(
+        localStorage.getItem('pendingFavourites') || '[]'
+      );
+
+      // Keep only the latest desired state for this student and symbol
+      const filtered = pending.filter(
+        (item) =>
+          !(Number(item.student_id) === studentId &&
+            Number(item.symbol_id) === Number(id))
+      );
+
+      filtered.push({
+        queue_id: crypto.randomUUID(),
+        student_id: studentId,
+        symbol_id: Number(id),
+        is_favourite: shouldBeFavourite,
+        created_at: new Date().toISOString()
+      });
+
+      localStorage.setItem(
+        'pendingFavourites',
+        JSON.stringify(filtered)
+      );
+
+      console.log('Favourite change queued:', id);
     };
+
+    // If offline, save the change for later
+    if (!navigator.onLine) {
+      saveToQueue();
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        shouldBeFavourite
+          ? 'http://localhost:5000/api/communication-board/favourites'
+          : `http://localhost:5000/api/communication-board/favourites/${studentId}/${id}`,
+        {
+          method: shouldBeFavourite ? 'PUT' : 'DELETE',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          ...(shouldBeFavourite && {
+            body: JSON.stringify({
+              student_id: studentId,
+              symbol_id: Number(id)
+            })
+          })
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to update favourite');
+      }
+
+      console.log('Favourite saved to database:', id);
+
+    } catch (error) {
+      console.error('Favourite update failed:', error);
+
+      // Queue it so SyncManager can retry later
+      saveToQueue();
+    }
+  };
 
     const clearSentence = () => {
       setSentence([]);
@@ -520,14 +663,24 @@ const queueOfflineSelection = (symbol) => {
                   items={sentence.map((item) => item.sentenceId)}
                   strategy={horizontalListSortingStrategy}
                 >
-                  {sentence.map((item, index) => (
-                    <SortableItem
-                      key={item.sentenceId}
-                      item={item}
-                      index={index}
-                      sentence={sentence}
-                      setSentence={setSentence}
-                    />
+                  {sentence.map((item) => (
+                    <div className="sentence-item" key={item.sentenceId}>
+                      {item.emoji ? (
+                        <span className="sentence-image">{item.emoji}</span>
+                      ) : (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="sentence-image"
+                        />
+                      )}
+
+                      <span>{item.name}</span>
+
+                      <button onClick={() => removeSymbol(item.sentenceId)}>
+                        ×
+                      </button>
+                    </div>
                   ))}
                 </SortableContext>
               </DndContext>
@@ -535,69 +688,85 @@ const queueOfflineSelection = (symbol) => {
           </div>
         </section>
 
-        {/* Categories & Symbols Card */}
-        <section className="glass-card board-section">
-          <h2>Choose a Category</h2>
-          <div className="categories">
-            {categories.map((category) => (
-              <button
-                key={category}
-                className={
-                  selectedCategory === category ? 'category active' : 'category'
-                }
-                onClick={() => setSelectedCategory(category)}
+        
+{/* Categories & Symbols Card */}
+<section className="glass-card board-section">
+
+  {/* LEFT: Category Sidebar */}
+  <div className="category-sidebar">
+    <h2>Categories 🌈</h2>
+
+    <div className="categories">
+      {categories.map((category) => (
+        <button
+          key={category}
+          className={
+            selectedCategory === category ? 'category active' : 'category'
+          }
+          onClick={() => setSelectedCategory(category)}
+        >
+          {category}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  {/* RIGHT: Symbol Display */}
+  <div className="symbol-panel">
+    <h2>Choose a Picture ✨</h2>
+
+    {/* ONLY THIS AREA WILL SCROLL */}
+    <div className="symbol-scroll-area">
+
+      {!loading && !error && filteredSymbols.length === 0 ? (
+        <div className="empty-symbols">
+          No symbols available in <strong>{selectedCategory}</strong> for{' '}
+          <strong>{studentLevel}</strong> level.
+        </div>
+      ) : (
+        <div className="symbol-grid">
+          {!loading &&
+            !error &&
+            filteredSymbols.map((symbol) => (
+              <div
+                className={`symbol-card ${symbolSize.toLowerCase()}`}
+                key={symbol.id}
               >
-                {category}
-              </button>
+                <button
+                  className={`favourite-btn ${
+                    favourites.includes(symbol.id) ? 'is-fav' : ''
+                  }`}
+                  onClick={() => toggleFavourites(symbol.id)}
+                  aria-label={`Favourite ${symbol.name}`}
+                >
+                  {favourites.includes(symbol.id) ? '★' : '☆'}
+                </button>
+
+                <button
+                  className="symbol-content"
+                  onClick={() => addSymbol(symbol)}
+                >
+                  {symbol.emoji ? (
+                    <span className="symbol-emoji">{symbol.emoji}</span>
+                  ) : symbol.image ? (
+                    <img
+                      src={symbol.image}
+                      alt={symbol.name}
+                      className="symbol-image"
+                    />
+                  ) : null}
+
+                  <span className="symbol-name">{symbol.name}</span>
+                </button>
+              </div>
             ))}
-          </div>
+        </div>
+      )}
+    </div>
+  </div>
 
-          <h2>Choose a Picture</h2>
+</section>
 
-          {!loading && !error && filteredSymbols.length === 0 ? (
-            <div className="empty-symbols">
-              No symbols available in <strong>{selectedCategory}</strong> for{' '}
-              <strong>{studentLevel}</strong> level.
-            </div>
-          ) : (
-            <div className="symbol-grid">
-              {!loading &&
-                !error &&
-                filteredSymbols.map((symbol) => (
-                  <div
-                    className={`symbol-card ${symbolSize.toLowerCase()}`}
-                    key={symbol.id}
-                  >
-                    <button
-                      className={`favourite-btn ${
-                        favourites.includes(symbol.id) ? 'is-fav' : ''
-                      }`}
-                      onClick={() => toggleFavourites(symbol.id)}
-                      aria-label={`Favourite ${symbol.name}`}
-                    >
-                      {favourites.includes(symbol.id) ? '★' : '☆'}
-                    </button>
-
-                    <button
-                      className="symbol-content"
-                      onClick={() => addSymbol(symbol)}
-                    >
-                      {symbol.emoji ? (
-                        <span className="symbol-emoji">{symbol.emoji}</span>
-                      ) : symbol.image ? (
-                        <img
-                          src={symbol.image}
-                          alt={symbol.name}
-                          className="symbol-image"
-                        />
-                      ) : null}
-                      <span className="symbol-name">{symbol.name}</span>
-                    </button>
-                  </div>
-                ))}
-            </div>
-          )}
-        </section>
       </main>
     </div>
   );

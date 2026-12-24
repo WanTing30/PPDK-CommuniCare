@@ -219,4 +219,93 @@ router.patch('/sessions/:id/end', async (req, res) => {
   }
 });
 
+// 5. Get favourites for a student
+router.get('/favourites/:studentId', async (req, res) => {
+  const studentId = Number(req.params.studentId);
+
+  if (!Number.isInteger(studentId) || studentId < 1) {
+    return res.status(400).json({
+      message: 'Invalid student ID'
+    });
+  }
+
+  try {
+    const favourites = await db.sql`
+      SELECT symbol_id
+      FROM favourite_symbol
+      WHERE student_id = ${studentId}
+    `;
+
+    res.json(favourites);
+
+  } catch (err) {
+    console.error('Failed to retrieve favourites:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+// 6. Add a favourite (safe to retry)
+router.put('/favourites', async (req, res) => {
+  const studentId = Number(req.body.student_id);
+  const symbolId = Number(req.body.symbol_id);
+
+  if (
+    !Number.isInteger(studentId) || studentId < 1 ||
+    !Number.isInteger(symbolId) || symbolId < 1
+  ) {
+    return res.status(400).json({
+      message: 'Valid student ID and symbol ID are required'
+    });
+  }
+
+  try {
+    const result = await db.sql`
+      INSERT INTO favourite_symbol (student_id, symbol_id)
+      VALUES (${studentId}, ${symbolId})
+      ON CONFLICT (student_id, symbol_id) DO NOTHING
+    `;
+
+    res.json({
+      message: 'Favourite saved'
+    });
+
+  } catch (err) {
+    console.error('Failed to save favourite:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+
+// 7. Remove a favourite
+router.delete('/favourites/:studentId/:symbolId', async (req, res) => {
+  const studentId = Number(req.params.studentId);
+  const symbolId = Number(req.params.symbolId);
+
+  if (
+    !Number.isInteger(studentId) || studentId < 1 ||
+    !Number.isInteger(symbolId) || symbolId < 1
+  ) {
+    return res.status(400).json({
+      message: 'Valid student ID and symbol ID are required'
+    });
+  }
+
+  try {
+    await db.sql`
+      DELETE FROM favourite_symbol
+      WHERE student_id = ${studentId}
+        AND symbol_id = ${symbolId}
+    `;
+
+    res.json({
+      message: 'Favourite removed'
+    });
+
+  } catch (err) {
+    console.error('Failed to remove favourite:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;
