@@ -8,6 +8,8 @@ import SyncManager from './SyncManager';
 import MediaLibrary from './modules/mediaLibrary/MediaLibrary';
 import FeelingsChoices from './modules/feelingsChoices/FeelingsChoices';
 import FeelingsChoicesSync from './modules/feelingsChoices/FeelingsChoicesSync';
+import TeacherDashboard from './modules/progressMonitoring/TeacherDashboard';
+import StudentProgress from './modules/progressMonitoring/StudentProgress';
 
 export default function App() {
   return (
@@ -46,6 +48,22 @@ export default function App() {
           element={<FeelingsChoices />}
         />
 
+        <Route
+          path="/teacher/progress"
+          element={
+            <ProtectedRoute>
+              <TeacherDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/teacher/progress/:studentId"
+          element={
+            <ProtectedRoute>
+              <StudentProgress />
+            </ProtectedRoute>
+          }
+        />
       </Routes>
     </BrowserRouter>
   );
