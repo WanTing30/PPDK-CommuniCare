@@ -71,6 +71,14 @@ async function findSymbol(symbolId) {
     return rows[0];
 }
 
+async function findAudio(audioId) {
+    const rows = await db.sql`
+        SELECT * FROM audio_asset WHERE audio_id = ${audioId}
+    `;
+    if (rows.length === 0) throw new RequestError(404, 'Audio asset not found');
+    return rows[0];
+}
+
 //validates the text fields used by both "add symbol" and "edit symbol"
 async function readSymbolForm(body) {
     const name = readText(body.symbol_name);
@@ -296,6 +304,149 @@ router.delete('/symbols/:id', handle(async (req, res) => {
     for (const row of personalised) await deleteAudioIfUnused(row.custom_audio_id);
 
     res.json({ message: 'Picture symbol deleted successfully' });
+}));
+
+//9. get all audio files and where each one is used
+router.get('/audio', handle(async (req, res) => {
+    const audio = await db.sql`
+        SELECT
+            aa.audio_id AS id,
+            aa.audio_type AS audioType,
+            aa.file_path AS filePath,
+            ps.symbol_name AS symbolName,
+            st.name AS studentName
+        FROM audio_asset aa
+        LEFT JOIN personalised_symbol p ON p.custom_audio_id = aa.audio_id
+        LEFT JOIN student_profile st ON st.student_id = p.student_id
+        LEFT JOIN picture_symbol ps
+            ON ps.audio_id = aa.audio_id OR ps.symbol_id = p.symbol_id
+        ORDER BY aa.audio_id
+    `;
+
+    res.json(audio);
+}));
+
+//10. replace an audio file
+router.put('/audio/:id', receiveMedia('audio'), handle(async (req, res) => {
+    const audioId = readId(req.params.id, 'audio');
+    const current = await findAudio(audioId);
+    const file = getFile(req, 'audio');
+
+    if (!file) throw new RequestError(400, 'Please choose or record an audio file');
+
+    await db.sql`
+        UPDATE audio_asset
+        SET
+            audio_type = ${readAudioType(req.body)},
+            file_path = ${getPublicPath(file)},
+            duration_sec = NULL
+        WHERE audio_id = ${audioId}
+    `;
+    await removeFile(current.file_path);
+
+    res.json({ message: 'Audio file replaced successfully' });
+}));
+
+//11. delete an audio file
+router.delete('/audio/:id', handle(async (req, res) => {
+    const audioId = readId(req.params.id, 'audio');
+    await findAudio(audioId);
+
+    await db.sql`UPDATE picture_symbol SET audio_id = NULL WHERE audio_id = ${audioId}`;
+    // removing a personalisation without a custom label
+    await db.sql`
+        DELETE FROM personalised_symbol
+        WHERE custom_audio_id = ${audioId} AND custom_label IS NULL
+    `;
+    await db.sql`
+        UPDATE personalised_symbol SET custom_audio_id = NULL
+        WHERE custom_audio_id = ${audioId}
+    `;
+    await deleteAudioIfUnused(audioId);
+
+    res.json({ message: 'Audio file deleted successfully' });
+}));
+
+//12. get the personalised symbols of all students
+router.get('/personalised', handle(async (req, res) => {
+    const personalised = await db.sql`
+        SELECT
+            p.personalisation_id AS id,
+            p.student_id AS studentId,
+            p.symbol_id AS symbolId,
+            p.custom_label AS customLabel,
+            aa.file_path AS audioPath
+        FROM personalised_symbol p
+        LEFT JOIN audio_asset aa ON p.custom_audio_id = aa.audio_id
+    `;
+
+    res.json(personalised);
+}));
+
+async function findPersonalised(studentId, symbolId) {
+    const rows = await db.sql`
+        SELECT * FROM personalised_symbol
+        WHERE student_id = ${studentId} AND symbol_id = ${symbolId}
+    `;
+    return rows[0];
+}
+
+//13. create or update one student's version of a symbol
+router.put('/personalised/:studentId/:symbolId', receiveMedia('audio'), handle(async (req, res) => {
+    const studentId = readId(req.params.studentId, 'student');
+    const symbolId = readId(req.params.symbolId, 'symbol');
+    const label = readText(req.body.custom_label) || null;
+
+    await findSymbol(symbolId);
+    const student = await db.sql`
+        SELECT student_id FROM student_profile WHERE student_id = ${studentId}
+    `;
+    if (student.length === 0) throw new RequestError(404, 'Student not found');
+
+    const current = await findPersonalised(studentId, symbolId);
+    const currentAudioId = current?.custom_audio_id ?? null;
+    const keepsAudio = currentAudioId && req.body.remove_audio !== 'true';
+
+    if (!label && !getFile(req, 'audio') && !keepsAudio) {
+        throw new RequestError(400, 'Enter a custom label or add custom audio');
+    }
+    
+    const audioId = await saveFormAudio(req, currentAudioId);
+
+    if (current) {
+        await db.sql`
+            UPDATE personalised_symbol
+            SET custom_label = ${label}, custom_audio_id = ${audioId}
+            WHERE personalisation_id = ${current.personalisation_id}
+        `;
+        if (audioId !== currentAudioId) await deleteAudioIfUnused(currentAudioId);
+    } else {
+        await db.sql`
+            INSERT INTO personalised_symbol
+                (student_id, symbol_id, custom_label, custom_audio_id)
+            VALUES (${studentId}, ${symbolId}, ${label}, ${audioId})
+        `;
+    }
+
+    res.json({ message: 'Symbol personalised successfully' });
+}));
+
+//14. go back to the original symbol for one student
+router.delete('/personalised/:studentId/:symbolId', handle(async (req, res) => {
+    const studentId = readId(req.params.studentId, 'student');
+    const symbolId = readId(req.params.symbolId, 'symbol');
+    const current = await findPersonalised(studentId, symbolId);
+
+    if (!current) throw new RequestError(404, 'This symbol is not personalised');
+
+    await db.sql`
+        DELETE FROM personalised_symbol
+        WHERE personalisation_id = ${current.personalisation_id}
+    `;
+
+    await deleteAudioIfUnused(current.custom_audio_id);
+
+    res.json({ message: 'Personalisation removed successfully' });
 }));
 
 module.exports = router;
