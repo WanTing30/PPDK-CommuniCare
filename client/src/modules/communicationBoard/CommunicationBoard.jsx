@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import './CommunicationBoard.css';
 
 import {
@@ -17,6 +18,21 @@ import {
 } from '@dnd-kit/sortable';
 
 import SortableItem from './components/SortableItem';
+
+const AVATAR_THEMES = [
+  'linear-gradient(135deg, #34d399 0%, #0d9488 100%)',
+  'linear-gradient(135deg, #60a5fa 0%, #2563eb 100%)',
+  'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)',
+  'linear-gradient(135deg, #f472b6 0%, #db2777 100%)',
+  'linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%)'
+];
+
+const getInitials = (name = '') => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+};
 
 function CommunicationBoard(){
   const [sessionId, setSessionId] = useState(null);
@@ -362,126 +378,191 @@ const queueOfflineSelection = (symbol) => {
       window.speechSynthesis.speak(speech);
     };
 
+    const studentAvatarBg =
+    AVATAR_THEMES[(activeStudent?.student_id || 0) % AVATAR_THEMES.length];
+  const hasPhoto =
+    activeStudent?.avatar_path && activeStudent.avatar_path.startsWith('http');
+
   return (
     <div className="app">
-      <header className='header'>
-        <div className="header-content">
-          <div className="header-title">
-            <h1>My Communication Board</h1>
-            <p>Choose a picture to express yourself</p>
+      {/* Soft Aurora Background Orbs (matches ProfileSelect) */}
+      <div className="aurora-orb aurora-mint" />
+      <div className="aurora-orb aurora-peach" />
+      <div className="aurora-orb aurora-sky" />
+
+      {/* Top Navigation Bar */}
+      <header className="top-bar">
+        <div className="top-bar-left">
+          <Link to="/" className="glass-pill nav-back-link">
+            <span className="nav-arrow">←</span>
+            <span>Back</span>
+          </Link>
+        </div>
+
+        <div className="top-bar-right">
+          <div className="glass-pill student-profile">
+            <div
+              className="student-avatar-circle"
+              style={{ background: hasPhoto ? '#f5f5f7' : studentAvatarBg }}
+            >
+              {hasPhoto ? (
+                <img
+                  src={activeStudent.avatar_path}
+                  alt={activeStudent.name}
+                  className="student-avatar-img"
+                />
+              ) : (
+                <span>{getInitials(activeStudent?.name || 'Student')}</span>
+              )}
+            </div>
+            <div className="student-meta">
+              <span className="student-name">
+                {activeStudent?.name || 'Student'}
+              </span>
+              <span className="student-level">{studentLevel}</span>
+            </div>
           </div>
 
-          <div className="student-profile">
-            <span className="student-avatar">🧒</span>
-            <span className="student-name">
-              {activeStudent?.name || 'Student'}
-            </span>
+          <div
+            className={`glass-pill connection-status ${
+              isOnline ? 'online' : 'offline'
+            }`}
+            role="status"
+          >
+            <span className="status-dot" />
+            <span>{isOnline ? 'Online' : 'Offline'}</span>
           </div>
-          <div className="connection-status">
-  {isOnline ? '🟢 Online' : '🔴 Offline'}
-</div>
         </div>
       </header>
 
-      {loading && <p>Loading symbols...</p>}
+      {/* Hero Heading */}
+      <div className="hero-header">
+        <h1>My Communication Board</h1>
+        <p>Tap a picture to build a sentence and express yourself.</p>
+      </div>
 
+      {loading && <p className="state-message">Loading symbols…</p>}
       {error && <p className="error-message">{error}</p>}
 
-        <main className='container'>
-          <section className='sentence-section'>
+      <main className="container">
+        {/* Sentence Builder Card */}
+        <section className="glass-card sentence-section">
+          <div className="section-header">
             <h2>My Sentence</h2>
+            <div className="sentence-actions">
+              <button
+                className="speak-btn"
+                onClick={speakSentence}
+                disabled={sentence.length === 0}
+              >
+                Speak
+              </button>
+              <button
+                className="clear-btn"
+                onClick={clearSentence}
+                disabled={sentence.length === 0}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
 
-        <div className='sentences-box'>
-      {
-    sentence.length === 0 ? (
-      <p className='placeholder'>
-        Your selected pictures will appear here...
-      </p>
-    ) : (
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext
-          items={sentence.map((item) => item.sentenceId)}
-          strategy={horizontalListSortingStrategy}
-        >
-          {sentence.map((item, index) => (
-            <SortableItem
-              key={item.sentenceId}
-              item={item}
-              index={index}
-              sentence={sentence}
-              setSentence={setSentence}
-            />
-          ))}
-        </SortableContext>
-      </DndContext>
-    )
-  }
-        </div>
-          <div className='sentence-actions'>
-            <button className='speak-btn' onClick={speakSentence}>
-              🔊 Speak
-            </button>
-            <button className='clear-btn' onClick={clearSentence}>
-              ✖ Clear
-            </button>
+          <div className="sentences-box">
+            {sentence.length === 0 ? (
+              <p className="placeholder">
+                Your selected pictures will appear here…
+              </p>
+            ) : (
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={sentence.map((item) => item.sentenceId)}
+                  strategy={horizontalListSortingStrategy}
+                >
+                  {sentence.map((item, index) => (
+                    <SortableItem
+                      key={item.sentenceId}
+                      item={item}
+                      index={index}
+                      sentence={sentence}
+                      setSentence={setSentence}
+                    />
+                  ))}
+                </SortableContext>
+              </DndContext>
+            )}
           </div>
         </section>
-        
-        <section className='board-section'>
-          <h2>Choose a Category</h2>
 
+        {/* Categories & Symbols Card */}
+        <section className="glass-card board-section">
+          <h2>Choose a Category</h2>
           <div className="categories">
-            {
-              categories.map((category) => (
-                <button key ={category} className={selectedCategory === category ? 'category active' : 'category'}
-                  onClick={() => setSelectedCategory(category)}>
-                    {category}
-                  </button>
-              ))
-            }
+            {categories.map((category) => (
+              <button
+                key={category}
+                className={
+                  selectedCategory === category ? 'category active' : 'category'
+                }
+                onClick={() => setSelectedCategory(category)}
+              >
+                {category}
+              </button>
+            ))}
           </div>
 
           <h2>Choose a Picture</h2>
 
-          <div className='symbol-grid'>
-            {
-              !loading && !error && filteredSymbols.map((symbol) => (
-                <div className={`symbol-card ${symbolSize.toLowerCase()}`} key={symbol.id}>
-                  <button className='favourite-btn' onClick={() => toggleFavourites(symbol.id)}>
-                    {favourites.includes(symbol.id) ? '⭐' : '☆' }
-                  </button>
+          {!loading && !error && filteredSymbols.length === 0 ? (
+            <div className="empty-symbols">
+              No symbols available in <strong>{selectedCategory}</strong> for{' '}
+              <strong>{studentLevel}</strong> level.
+            </div>
+          ) : (
+            <div className="symbol-grid">
+              {!loading &&
+                !error &&
+                filteredSymbols.map((symbol) => (
+                  <div
+                    className={`symbol-card ${symbolSize.toLowerCase()}`}
+                    key={symbol.id}
+                  >
+                    <button
+                      className={`favourite-btn ${
+                        favourites.includes(symbol.id) ? 'is-fav' : ''
+                      }`}
+                      onClick={() => toggleFavourites(symbol.id)}
+                      aria-label={`Favourite ${symbol.name}`}
+                    >
+                      {favourites.includes(symbol.id) ? '★' : '☆'}
+                    </button>
 
-                  <button className='symbol-content' onClick={() => addSymbol(symbol)}>
-                    {/*<img
-                      src={symbol.image}
-                      className="symbol-image"
-                    />*/}
-
-{symbol.emoji ? (
-  <span className="symbol-emoji">{symbol.emoji}</span>
-) : symbol.image ? (
-  <img
-    src={symbol.image}
-    alt={symbol.name}
-    className="symbol-image"
-  />
-) : null}
-
-                   
-                    <span className="symbol-name">{symbol.name}</span>
-                  </button>
-                </div>
-              )) 
-            }
-          </div>
+                    <button
+                      className="symbol-content"
+                      onClick={() => addSymbol(symbol)}
+                    >
+                      {symbol.emoji ? (
+                        <span className="symbol-emoji">{symbol.emoji}</span>
+                      ) : symbol.image ? (
+                        <img
+                          src={symbol.image}
+                          alt={symbol.name}
+                          className="symbol-image"
+                        />
+                      ) : null}
+                      <span className="symbol-name">{symbol.name}</span>
+                    </button>
+                  </div>
+                ))}
+            </div>
+          )}
         </section>
       </main>
     </div>
-  )
+  );
 }
 
 export default CommunicationBoard;
