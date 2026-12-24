@@ -574,10 +574,17 @@ const queueOfflineSelection = (symbol) => {
       {/* Top Navigation Bar */}
       <header className="top-bar">
         <div className="top-bar-left">
-          <Link to="/" className="glass-pill nav-back-link">
-            <span className="nav-arrow">←</span>
-            <span>Back</span>
-          </Link>
+        <Link to="/" className="glass-pill nav-back-link">
+          <span className="nav-arrow">←</span>
+          <span>Back</span>
+        </Link>
+
+        <Link
+          to="/child/feelings-choices"
+          className="glass-pill nav-back-link"
+        >
+          😊 Feelings & Choices
+        </Link>
         </div>
 
         <div className="top-bar-right">
