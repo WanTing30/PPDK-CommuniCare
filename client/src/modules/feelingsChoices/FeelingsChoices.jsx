@@ -1,14 +1,35 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import './FeelingsChoices.css';
 import { activities } from './activityData';
 import { saveActivityAttempt } from './activityStorage';
 
+import {
+  getPreparedPicture,
+  preparePicture,
+  preloadActivityPictures
+} from './activityPictureCache';
 
+import './FeelingsChoices.css';
+
+// Reusable picture component
 function OptionPicture({ option }) {
-  const [failed, setFailed] = useState(false);
+  const [src, setSrc] = useState(
+    () => getPreparedPicture(option.image)
+  );
 
-  if (!option.image || failed) {
+  useEffect(() => {
+    let active = true;
+
+    preparePicture(option.image).then(url => {
+      if (active) setSrc(url);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [option.image]);
+
+  if (!src) {
     return (
       <span className="fc-emoji">
         {option.emoji}
@@ -19,13 +40,14 @@ function OptionPicture({ option }) {
   return (
     <img
       className="fc-picture"
-      src={option.image}
+      src={src}
       alt=""
-      onError={() => setFailed(true)}
+      onError={() => setSrc(null)}
     />
   );
 }
 
+// Main Feelings & Choices component
 export default function FeelingsChoices() {
   const navigate = useNavigate();
 
@@ -44,7 +66,25 @@ export default function FeelingsChoices() {
     }
   });
 
-  const speak = (text) => {
+  // Preload pictures for offline access
+  useEffect(() => {
+    preloadActivityPictures();
+
+    window.addEventListener(
+      'online',
+      preloadActivityPictures
+    );
+
+    return () => {
+      window.removeEventListener(
+        'online',
+        preloadActivityPictures
+      );
+    };
+  }, []);
+
+  // Audio feedback
+  const speak = (text, startedAt = null) => {
     if (
       student?.audio_enabled === 0 ||
       student?.audio_enabled === false ||
@@ -65,9 +105,21 @@ export default function FeelingsChoices() {
 
     if (voice) speech.voice = voice;
 
+    // Measure audio response time
+    if (startedAt !== null) {
+      speech.onstart = () => {
+        const elapsed = performance.now() - startedAt;
+
+        console.log(
+          `Audio feedback: ${elapsed.toFixed(2)} ms`
+        );
+      };
+    }
+
     window.speechSynthesis.speak(speech);
   };
 
+  // Start a new activity
   const startActivity = (type) => {
     setMode(type);
     setIndex(0);
@@ -77,10 +129,15 @@ export default function FeelingsChoices() {
     setSaveMessage('');
   };
 
-  const question = mode ? activities[mode][index] : null;
+  const question = mode
+    ? activities[mode][index]
+    : null;
 
+  // Handle student answer selection
   const selectAnswer = (option) => {
     if (selected) return;
+
+    const startedAt = performance.now();
 
     setSelected(option);
 
@@ -96,45 +153,72 @@ export default function FeelingsChoices() {
       }
     ]);
 
-    speak(option.label);
+    // Measure visual response time
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const elapsed = performance.now() - startedAt;
+
+        console.log(
+          `Visual feedback: ${elapsed.toFixed(2)} ms`
+        );
+      });
+    });
+
+    speak(option.label, startedAt);
   };
 
-const nextQuestion = () => {
-  if (index + 1 >= activities[mode].length) {
+  // Move to the next question or finish
+  const nextQuestion = () => {
+    if (index + 1 >= activities[mode].length) {
 
-    if (student?.student_id) {
-      try {
-        saveActivityAttempt(student, mode, answers);
-        setSaveMessage('Activity saved on this device.');
-      } catch (error) {
-        console.error('Unable to save activity:', error);
-        setSaveMessage('Unable to save. Please try again.');
-        return;
+      if (student?.student_id) {
+        try {
+          saveActivityAttempt(student, mode, answers);
+
+          setSaveMessage(
+            'Activity saved on this device.'
+          );
+
+        } catch (error) {
+          console.error('Unable to save activity:', error);
+
+          setSaveMessage(
+            'Unable to save. Please try again.'
+          );
+
+          return;
+        }
+
+      } else {
+        setSaveMessage(
+          'Preview mode: no student record saved.'
+        );
       }
+
+      setFinished(true);
+      speak('Well done!');
+
     } else {
-      setSaveMessage('Preview mode: no student record saved.');
+      setIndex(index + 1);
+      setSelected(null);
     }
+  };
 
-    setFinished(true);
-    speak('Well done!');
-
-  } else {
-    setIndex(index + 1);
-    setSelected(null);
-  }
-};
-
+  // Return to activity menu
   const goHome = () => {
     setMode(null);
     setFinished(false);
     setSelected(null);
+    setSaveMessage('');
   };
 
   return (
     <div className="fc-page">
 
       <header className="fc-header">
-        <span className="fc-brand">PPDK CommuniCare</span>
+        <span className="fc-brand">
+          PPDK CommuniCare
+        </span>
 
         <button
           className="fc-button"
@@ -146,8 +230,11 @@ const nextQuestion = () => {
         </button>
       </header>
 
+      {/* Activity menu */}
       {!mode ? (
+
         <main className="fc-content">
+
           <h1>Feelings & Choices</h1>
 
           <p>Choose an activity to begin.</p>
@@ -155,6 +242,7 @@ const nextQuestion = () => {
           {!student && <p>Preview mode</p>}
 
           <div className="fc-grid">
+
             <button
               className="fc-card fc-feelings"
               onClick={() => startActivity('feelings')}
@@ -170,23 +258,38 @@ const nextQuestion = () => {
               <span className="fc-emoji">🌈</span>
               <strong>Make a Choice</strong>
             </button>
+
           </div>
+
         </main>
 
       ) : finished ? (
+
+        /* Completion screen */
         <main className="fc-content">
+
           <span className="fc-emoji">⭐</span>
+
           <h1>Well done!</h1>
 
           <p>You completed the activity.</p>
-          <p role="status">{saveMessage}</p>
 
-          <button className="fc-button" onClick={goHome}>
+          <p role="status">
+            {saveMessage}
+          </p>
+
+          <button
+            className="fc-button"
+            onClick={goHome}
+          >
             Choose another activity
           </button>
+
         </main>
 
       ) : (
+
+        /* Activity question screen */
         <main className="fc-content">
 
           <p>
@@ -202,41 +305,65 @@ const nextQuestion = () => {
             🔊 Listen
           </button>
 
+          {/* Answer options */}
           <div className="fc-grid">
+
             {question.options.map(option => (
               <button
                 key={option.label}
+
                 className={`fc-card ${
                   selected?.label === option.label
-                    ? 'fc-selected' : ''
+                    ? 'fc-selected'
+                    : ''
                 }`}
+
                 onClick={() => selectAnswer(option)}
-                aria-pressed={selected?.label === option.label}
+
+                aria-pressed={
+                  selected?.label === option.label
+                }
+
                 disabled={Boolean(selected)}
               >
+
                 <OptionPicture option={option} />
 
                 <strong>{option.label}</strong>
+
               </button>
             ))}
+
           </div>
 
+          {/* Answer feedback */}
           {selected && (
             <div className="fc-feedback" role="status">
+
               {mode === 'choices'
                 ? `You chose ${selected.label}!`
                 : selected.label === question.answer
                   ? 'Great job!'
-                  : `Let’s learn! The answer is ${question.answer}.`}
+                  : `Let's learn! The answer is ${question.answer}.`
+              }
+
             </div>
           )}
 
-            {saveMessage && (
-                <p role="status">{saveMessage}</p>
-            )}
+          {/* Display saving error if necessary */}
+          {saveMessage && (
+            <p role="status">
+              {saveMessage}
+            </p>
+          )}
 
+          {/* Navigation buttons */}
           <div className="fc-actions">
-            <button className="fc-button" onClick={goHome}>
+
+            <button
+              className="fc-button"
+              onClick={goHome}
+            >
               Activity menu
             </button>
 
@@ -246,11 +373,14 @@ const nextQuestion = () => {
               onClick={nextQuestion}
             >
               {index + 1 === activities[mode].length
-                ? 'Finish' : 'Next'}
+                ? 'Finish'
+                : 'Next'}
             </button>
+
           </div>
 
         </main>
+
       )}
 
     </div>
