@@ -47,6 +47,7 @@ body {
 }
 
 .header p {
+  align-items: center;
   margin-top: 10px;
   margin-bottom: 0;
   font-size: 17px;
@@ -54,13 +55,13 @@ body {
 }
 
 /* SMALL DECORATIONS */
-.header::before {
+/*.header::before {
   content: "🌈";
   position: absolute;
   left: 8%;
   top: 40px;
   font-size: 35px;
-}
+}/*
 
 /*.header::after {
   content: "⭐";

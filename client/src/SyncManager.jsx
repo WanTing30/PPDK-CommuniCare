@@ -150,6 +150,62 @@ const syncPendingSelections = async () => {
   }
 };
 
+const syncPendingFavourites = async () => {
+  if (!navigator.onLine) return;
+
+  const pendingFavourites = JSON.parse(
+    localStorage.getItem('pendingFavourites') || '[]'
+  );
+
+  if (pendingFavourites.length === 0) return;
+
+  for (const favourite of pendingFavourites) {
+    try {
+      console.log('Syncing favourite:', favourite);
+
+      const response = await fetch(
+        favourite.is_favourite
+          ? 'http://localhost:5000/api/communication-board/favourites'
+          : `http://localhost:5000/api/communication-board/favourites/${favourite.student_id}/${favourite.symbol_id}`,
+        {
+          method: favourite.is_favourite ? 'PUT' : 'DELETE',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          ...(favourite.is_favourite && {
+            body: JSON.stringify({
+              student_id: Number(favourite.student_id),
+              symbol_id: Number(favourite.symbol_id)
+            })
+          })
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to sync favourite');
+      }
+
+      // Remove successfully synced item from queue
+      const remaining = JSON.parse(
+        localStorage.getItem('pendingFavourites') || '[]'
+      );
+
+      localStorage.setItem(
+        'pendingFavourites',
+        JSON.stringify(
+          remaining.filter(
+            item => item.queue_id !== favourite.queue_id
+          )
+        )
+      );
+
+      console.log('Favourite synced successfully:', favourite);
+
+    } catch (error) {
+      console.error('Favourite sync error:', error);
+    }
+  }
+};
 
   const syncAll = async () => {
     console.log('GLOBAL SYNC STARTED');
@@ -160,6 +216,7 @@ const syncPendingSelections = async () => {
     try {
         await syncPendingSelections();
         await syncPendingSessions();
+        await syncPendingFavourites();
     } finally {
       syncingRef.current = false;
     }

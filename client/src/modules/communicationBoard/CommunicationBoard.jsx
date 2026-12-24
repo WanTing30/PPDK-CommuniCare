@@ -44,10 +44,16 @@ function CommunicationBoard(){
     })
   );
 
-  const [favourites, setFavourites] = useState(() => {
-    const savedFavourites = localStorage.getItem('favourites');
+  const studentId = Number(activeStudent?.student_id);
 
-    return savedFavourites ? JSON.parse(savedFavourites) : [];
+  const favouriteCacheKey = `favourites_${studentId}`;
+
+  const [favourites, setFavourites] = useState(() => {
+    const saved = localStorage.getItem(
+      `favourites_${Number(activeStudent?.student_id)}`
+    );
+
+    return saved ? JSON.parse(saved) : [];
   });
 
   useEffect(() => {
@@ -148,8 +154,70 @@ return () => {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('favourites', JSON.stringify(favourites));
-  }, [favourites]);
+    const fetchFavourites = async () => {
+      if (!studentId) return;
+
+      try {
+        const response = await fetch(
+          `http://localhost:5000/api/communication-board/favourites/${studentId}`
+        );
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch favourites');
+        }
+
+        const data = await response.json();
+
+        let favouriteIds = data.map(
+          (item) => Number(item.symbol_id)
+        );
+
+        // Apply any unsynced offline changes on top of database data
+        const pending = JSON.parse(
+          localStorage.getItem('pendingFavourites') || '[]'
+        );
+
+        const studentPending = pending.filter(
+          (item) => Number(item.student_id) === studentId
+        );
+
+        studentPending.forEach((item) => {
+          if (item.is_favourite) {
+            if (!favouriteIds.includes(Number(item.symbol_id))) {
+              favouriteIds.push(Number(item.symbol_id));
+            }
+          } else {
+            favouriteIds = favouriteIds.filter(
+              (id) => id !== Number(item.symbol_id)
+            );
+          }
+        });
+
+        setFavourites(favouriteIds);
+
+        console.log('Favourites loaded:', favouriteIds);
+
+      } catch (error) {
+        console.error('Could not fetch favourites:', error);
+
+        // Use the student's local cache if database is unavailable
+        const cached = localStorage.getItem(favouriteCacheKey);
+
+        if (cached) {
+          setFavourites(JSON.parse(cached));
+        }
+      }
+    };
+
+    fetchFavourites();
+  }, [studentId]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      favouriteCacheKey,
+      JSON.stringify(favourites)
+    );
+  }, [favourites, favouriteCacheKey]);
 
 
 useEffect(() => {
@@ -326,10 +394,85 @@ const queueOfflineSelection = (symbol) => {
 };
 
 
-    const toggleFavourites = (id) => {
-      setFavourites((prev) => prev.includes(id)? 
-      prev.filter((favId) => favId !== id): [...prev,id]);
+  const toggleFavourites = async (id) => {
+    if (!studentId) return;
+
+    const isCurrentlyFavourite = favourites.includes(id);
+    const shouldBeFavourite = !isCurrentlyFavourite;
+
+    // Update UI immediately
+    const updatedFavourites = shouldBeFavourite
+      ? [...favourites, id]
+      : favourites.filter((favId) => favId !== id);
+
+    setFavourites(updatedFavourites);
+
+    const saveToQueue = () => {
+      const pending = JSON.parse(
+        localStorage.getItem('pendingFavourites') || '[]'
+      );
+
+      // Keep only the latest desired state for this student and symbol
+      const filtered = pending.filter(
+        (item) =>
+          !(Number(item.student_id) === studentId &&
+            Number(item.symbol_id) === Number(id))
+      );
+
+      filtered.push({
+        queue_id: crypto.randomUUID(),
+        student_id: studentId,
+        symbol_id: Number(id),
+        is_favourite: shouldBeFavourite,
+        created_at: new Date().toISOString()
+      });
+
+      localStorage.setItem(
+        'pendingFavourites',
+        JSON.stringify(filtered)
+      );
+
+      console.log('Favourite change queued:', id);
     };
+
+    // If offline, save the change for later
+    if (!navigator.onLine) {
+      saveToQueue();
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        shouldBeFavourite
+          ? 'http://localhost:5000/api/communication-board/favourites'
+          : `http://localhost:5000/api/communication-board/favourites/${studentId}/${id}`,
+        {
+          method: shouldBeFavourite ? 'PUT' : 'DELETE',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          ...(shouldBeFavourite && {
+            body: JSON.stringify({
+              student_id: studentId,
+              symbol_id: Number(id)
+            })
+          })
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to update favourite');
+      }
+
+      console.log('Favourite saved to database:', id);
+
+    } catch (error) {
+      console.error('Favourite update failed:', error);
+
+      // Queue it so SyncManager can retry later
+      saveToQueue();
+    }
+  };
 
     const clearSentence = () => {
       setSentence([]);
