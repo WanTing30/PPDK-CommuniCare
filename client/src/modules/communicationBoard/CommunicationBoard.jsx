@@ -528,9 +528,13 @@ const queueOfflineSelection = (symbol) => {
     }
   };
 
-    const clearSentence = () => {
-      setSentence([]);
-    };
+  const clearSentence = () => {
+    setSentence([]);
+  };
+
+  const removeSymbol = (sentenceId) => {
+    setSentence((prev) => prev.filter((item) => item.sentenceId !== sentenceId));
+  };
 
   const handleDragEnd = (event) => {
     const { active, over } = event;
@@ -671,23 +675,11 @@ const queueOfflineSelection = (symbol) => {
                   strategy={horizontalListSortingStrategy}
                 >
                   {sentence.map((item) => (
-                    <div className="sentence-item" key={item.sentenceId}>
-                      {item.emoji ? (
-                        <span className="sentence-image">{item.emoji}</span>
-                      ) : (
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="sentence-image"
-                        />
-                      )}
-
-                      <span>{item.name}</span>
-
-                      <button onClick={() => removeSymbol(item.sentenceId)}>
-                        ×
-                      </button>
-                    </div>
+                    <SortableItem
+                      key={item.sentenceId}
+                      item={item}
+                      onRemove={removeSymbol}
+                    />
                   ))}
                 </SortableContext>
               </DndContext>

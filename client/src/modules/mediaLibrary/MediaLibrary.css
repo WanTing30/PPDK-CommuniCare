@@ -129,3 +129,5 @@ button.ml-audio-status { border: 0; font-family: inherit; cursor: pointer; }
 .ml-card-actions button { padding: 6px 2px; font-size: 12px; }
 .ml-student-select { display: flex; align-items: center; gap: 8px; color: #475569; font-size: 12px; font-weight: 700; }
 .ml-student-select select { padding: 9px 11px; border: 1px solid #dbe3e8; border-radius: 9px; background: #fff; font: inherit; }
+.ml-notice-closing { animation: ml-notice-fade .5s ease forwards; }
+@keyframes ml-notice-fade { to { opacity: 0; } }

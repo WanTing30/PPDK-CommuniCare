@@ -126,7 +126,7 @@ export default function SymbolModal({ symbol, categories, onSaved, onClose }) {
                 )}
                 {removeAudio && !audio && <small>The current audio will be removed when you save.</small>}
                 <AudioInput onChange={setAudio} onRecordingChange={setRecording} />
-                <small>Without audio, the board reads the symbol name aloud.</small>
+                <small>Without audio, the board will use text-to-speech (a computer voice) to read the symbol name aloud.</small>
             </div>
         </Modal>
     );

@@ -1,7 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
-function SortableItem({ item, index, sentence, setSentence }) {
+function SortableItem({ item, onRemove }) {
   const {
     attributes,
     listeners,
@@ -18,6 +18,9 @@ function SortableItem({ item, index, sentence, setSentence }) {
     touchAction: 'none'
   };
 
+  // stops a tap on the 'X' button from starting a drag
+  const stopDrag = (event) => event.stopPropagation();
+
   return (
     <div
       ref={setNodeRef}
@@ -26,19 +29,27 @@ function SortableItem({ item, index, sentence, setSentence }) {
       {...attributes}
       {...listeners}
     >
-      <span>
-        {item.emoji} {item.name}
-      </span>
+      {item.emoji ? (
+        <span className="sentence-image">{item.emoji}</span>
+      ) : (
+        <img
+          src={item.image}
+          alt={item.name}
+          className="sentence-image"
+          draggable={false}
+        />
+      )}
+
+      <span>{item.name}</span>
 
       <button
-        className="remove-btn"
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => {
-          e.stopPropagation();
-          setSentence(sentence.filter((_, i) => i !== index));
-        }}
+        type="button"
+        aria-label={`Remove ${item.name}`}
+        onPointerDown={stopDrag}
+        onTouchStart={stopDrag}
+        onClick={() => onRemove(item.sentenceId)}
       >
-        ✕
+        ×
       </button>
     </div>
   );
