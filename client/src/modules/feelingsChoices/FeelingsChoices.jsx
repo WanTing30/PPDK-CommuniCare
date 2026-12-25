@@ -29,9 +29,13 @@ function OptionPicture({ option }) {
     };
   }, [option.image]);
 
-if (!src) {
-  return null;
-}
+  if (!src) {
+    return (
+      <span className="fc-emoji">
+        {option.emoji}
+      </span>
+    );
+  }
 
   return (
     <img
@@ -61,21 +65,6 @@ export default function FeelingsChoices() {
       return null;
     }
   });
-
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
-
-useEffect(() => {
-  const handleOnline = () => setIsOnline(true);
-  const handleOffline = () => setIsOnline(false);
-
-  window.addEventListener('online', handleOnline);
-  window.addEventListener('offline', handleOffline);
-
-  return () => {
-    window.removeEventListener('online', handleOnline);
-    window.removeEventListener('offline', handleOffline);
-  };
-}, []);
 
   // Preload pictures for offline access
   useEffect(() => {
@@ -226,36 +215,21 @@ useEffect(() => {
   return (
     <div className="fc-page">
 
-<header className="fc-header">
-  <button
-    className="fc-back"
-    onClick={() => navigate(student ? '/child/board' : '/')}
-  >
-    Back
-  </button>
+    <header className="fc-header">
+    <button
+      className="fc-back-btn"
+      onClick={() => navigate(
+        student ? '/child/board' : '/'
+      )}
+    >
+      <span className="fc-back-arrow">←</span>
+      <span>Back</span>
+    </button>
 
-  <div className="fc-header-right">
-    <div className="fc-student">
-      <span className="fc-avatar">
-        {(student?.name || 'S').charAt(0).toUpperCase()}
-      </span>
-
-      <div>
-        <strong>{student?.name || 'Student'}</strong>
-        {student?.communication_level && (
-          <small>{student.communication_level}</small>
-        )}
-      </div>
-    </div>
-
-    <div className="fc-connection" role="status">
-      <span
-        className={`fc-status-dot ${isOnline ? 'online' : 'offline'}`}
-      />
-      {isOnline ? 'Online' : 'Offline'}
-    </div>
-  </div>
-</header>
+    <span className="fc-brand">
+      PPDK CommuniCare
+    </span>
+    </header>
 
       {/* Activity menu */}
       {!mode ? (
@@ -268,31 +242,27 @@ useEffect(() => {
 
           {!student && <p>Preview mode</p>}
 
-<div className="fc-grid">
+          <div className="fc-grid">
 
-  <button
-    className="fc-card fc-feelings"
-    onClick={() => startActivity('feelings')}
-  >
-    <div className="fc-menu-pictures">
-      <OptionPicture option={{ image: '/symbols/happy.png' }} />
-      <OptionPicture option={{ image: '/symbols/sad.png' }} />
-    </div>
-    <strong>Learn Feelings</strong>
-  </button>
+          <button
+          className="fc-card fc-menu-card fc-feelings"
+          onClick={() => startActivity('feelings')}
+          >
+          <span className="fc-icon-circle fc-icon-feelings">😊</span>
+          <strong>Learn Feelings</strong>
+          <span className="fc-card-sub">Recognise emotions</span>
+          </button>
 
-  <button
-    className="fc-card fc-choices"
-    onClick={() => startActivity('choices')}
-  >
-    <div className="fc-menu-pictures">
-      <OptionPicture option={{ image: '/symbols/apple.png' }} />
-      <OptionPicture option={{ image: '/symbols/water.png' }} />
-    </div>
-    <strong>Make a Choice</strong>
-  </button>
+          <button
+          className="fc-card fc-menu-card fc-choices"
+          onClick={() => startActivity('choices')}
+          >
+          <span className="fc-icon-circle fc-icon-choices">🌈</span>
+          <strong>Make a Choice</strong>
+          <span className="fc-card-sub">Express preferences</span>
+          </button>
 
-</div>
+          </div>
 
         </main>
 
@@ -335,14 +305,14 @@ useEffect(() => {
         /* Activity question screen */
         <main className="fc-content">
 
-          <p>
+          <span className="fc-progress-pill">
             Question {index + 1} of {activities[mode].length}
-          </p>
+          </span>
 
           <h1>{question.question}</h1>
 
           <button
-            className="fc-button"
+            className="fc-button fc-button-listen"
             onClick={() => speak(question.question)}
           >
             Listen
@@ -404,7 +374,7 @@ useEffect(() => {
           <div className="fc-actions">
 
             <button
-              className="fc-button"
+              className="fc-button fc-button-secondary"
               onClick={goHome}
             >
               Activity menu

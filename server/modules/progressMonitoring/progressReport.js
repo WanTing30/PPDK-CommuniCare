@@ -244,12 +244,63 @@ function drawMetric(doc, metric, startY) {
   return y + height + GAP;
 }
 
-// Space to write on the printed report, only when the last page has room for it
-function drawNotes(doc, y) {
-  const height = Math.min(150, PAGE_BOTTOM - y);
-  if (height < 80) return;
+function drawNotesBox(doc, y, height) {
   doc.roundedRect(LEFT, y, WIDTH, height, 10).lineWidth(0.8).stroke(LINE);
   doc.font('Helvetica-Bold').fontSize(12).fillColor(INK).text("Teacher's notes", LEFT + PAD, y + 13);
+}
+
+// Saved notes, newest first. They continue on the next page when they do not fit.
+function drawNotes(doc, notes, startY) {
+  let y = startY;
+  if (notes === null) {
+    drawNotesBox(doc, y, 56);
+    doc.font('Helvetica').fontSize(10).fillColor(MUTED)
+      .text('Notes could not be loaded.', LEFT + PAD, y + TITLE_HEIGHT);
+    return y + 56 + GAP;
+  }
+
+  const options = { width: WIDTH - PAD * 2, lineGap: 2 };
+  doc.font('Helvetica').fontSize(10.5);
+  const waiting = (notes || []).map((item) => {
+    const textHeight = Math.min(doc.heightOfString(item.note, options), 640);
+    return { ...item, textHeight, height: textHeight + 22 };
+  });
+
+  while (waiting.length) {
+    const page = [];
+    let height = TITLE_HEIGHT + 6;
+    while (waiting.length && y + height + waiting[0].height <= PAGE_BOTTOM) {
+      height += waiting[0].height;
+      page.push(waiting.shift());
+    }
+    if (page.length) {
+      drawNotesBox(doc, y, height);
+      let noteY = y + TITLE_HEIGHT;
+      page.forEach((item) => {
+        doc.font('Helvetica').fontSize(8.5).fillColor(MUTED)
+          .text(`${formatDay(item.day)}  |  ${item.author}`, LEFT + PAD, noteY, {
+            width: options.width, height: 11, ellipsis: true
+          });
+        doc.fontSize(10.5).fillColor(INK).text(item.note, LEFT + PAD, noteY + 12, {
+          ...options, height: item.textHeight + 1, ellipsis: true
+        });
+        noteY += item.height;
+      });
+      y += height + GAP;
+    }
+    if (waiting.length) {
+      doc.addPage();
+      y = LEFT;
+    }
+  }
+  return y;
+}
+
+// Without saved notes: lines to write on the printed report, if the last page has room
+function drawBlankNotes(doc, y) {
+  const height = Math.min(150, PAGE_BOTTOM - y);
+  if (height < 80) return;
+  drawNotesBox(doc, y, height);
   for (let lineY = y + 52; lineY < y + height - 8; lineY += 24) {
     doc.moveTo(LEFT + PAD, lineY).lineTo(LEFT + WIDTH - PAD, lineY).lineWidth(0.5).stroke(LINE);
   }
@@ -283,7 +334,8 @@ function buildPdf(report) {
     let y = drawHeader(doc, report);
     y = drawSummary(doc, report.text, y);
     report.metrics.forEach((metric) => { y = drawMetric(doc, metric, y); });
-    drawNotes(doc, y);
+    y = drawNotes(doc, report.notes, y);
+    if (report.notes?.length === 0) drawBlankNotes(doc, y);
     drawFooters(doc, report.student);
     doc.end();
   });

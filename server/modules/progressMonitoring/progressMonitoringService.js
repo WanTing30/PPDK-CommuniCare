@@ -165,6 +165,53 @@ async function getHistory(studentId, { from, to }, { type, page, limit }) {
   return { items: rows.slice(0, limit), page, hasMore: rows.length > limit };
 }
 
+async function getNotes(studentId, { from, to }) {
+  return db.sql`
+    SELECT
+      n.note_id,
+      n.note,
+      n.teacher_id,
+      t.name AS author,
+      strftime('%Y-%m-%dT%H:%M:%SZ', n.created_at) AS time,
+      date(n.created_at, ${TIME_ZONE_OFFSET}) AS day
+    FROM teacher_note n
+    JOIN teacher t ON t.teacher_id = n.teacher_id
+    WHERE n.student_id = ${studentId}
+      AND date(n.created_at, ${TIME_ZONE_OFFSET}) BETWEEN ${from} AND ${to}
+    ORDER BY n.note_id DESC
+    LIMIT 50
+  `;
+}
+
+// A problem with the notes must not stop the report: null is printed as "could not be loaded"
+async function getNotesForReport(studentId, range) {
+  try {
+    const notes = await getNotes(studentId, range);
+    return notes.map(({ note, author, day }) => ({ note, author, day }));
+  } catch (error) {
+    console.error('Notes for the report failed:', error.message);
+    return null;
+  }
+}
+
+async function addNote(studentId, teacherId, note) {
+  const [row] = await db.sql`
+    INSERT INTO teacher_note (student_id, teacher_id, note)
+    VALUES (${studentId}, ${teacherId}, ${note})
+    RETURNING note_id
+  `;
+  return row.note_id;
+}
+
+async function deleteNote(noteId, studentId, teacherId) {
+  const rows = await db.sql`
+    DELETE FROM teacher_note
+    WHERE note_id = ${noteId} AND student_id = ${studentId} AND teacher_id = ${teacherId}
+    RETURNING note_id
+  `;
+  return rows.length > 0;
+}
+
 async function saveReport({ studentId, teacherId, totals, snapshot }) {
   const [row] = await db.sql`
     INSERT INTO progress_report
@@ -193,6 +240,10 @@ module.exports = {
   getStudentSummary,
   getOverview,
   getHistory,
+  getNotes,
+  getNotesForReport,
+  addNote,
+  deleteNote,
   saveReport,
   findReport
 };

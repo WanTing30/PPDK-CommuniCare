@@ -256,8 +256,7 @@ export default function MediaLibrary() {
           </div>
           <div className="ml-header-actions">
             <button className="ml-btn ml-btn-light" onClick={() => navigate('/teacher/profiles')}>Student Profiles</button>
-            <button className="ml-btn ml-btn-light" onClick={() => navigate('/')}>Child View</button>
-            <button className="ml-btn ml-btn-danger" onClick={handleLogout}>Logout</button>
+            <button className="ml-btn ml-btn-blue" onClick={() => navigate('/')}>Child View</button>            <button className="ml-btn ml-btn-danger" onClick={handleLogout}>Logout</button>
           </div>
         </header>
 

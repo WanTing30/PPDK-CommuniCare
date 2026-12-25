@@ -55,6 +55,11 @@ export function getErrorType(error) {
   return 'offline';
 }
 
+export const saveNote = (studentId, note) => api.post(`/students/${studentId}/notes`, { note });
+
+export const deleteNote = (studentId, noteId) =>
+  api.delete(`/students/${studentId}/notes/${noteId}`);
+
 export async function downloadReport(student, days) {
   const { data } = await api.post(`/students/${student.student_id}/reports`, { days });
   const pdf = await api.get(`/reports/${data.report_id}/pdf`, { responseType: 'blob' });

@@ -6,7 +6,8 @@ const RETRY_MS = 15000;
 
 // Shows the saved copy at once, then replaces it with the latest data.
 // While the connection is down it keeps the copy and tries again by itself.
-export default function useProgressData(url) {
+// A new version number loads the same url again, for example after saving a note.
+export default function useProgressData(url, version = 0) {
   const navigate = useNavigate();
   const [state, setState] = useState({ url: null });
 
@@ -42,7 +43,7 @@ export default function useProgressData(url) {
       clearTimeout(timer);
       window.removeEventListener('online', load);
     };
-  }, [url, navigate]);
+  }, [url, version, navigate]);
 
   // Just after switching to another url, the state still belongs to the old one
   if (state.url !== url) {
