@@ -8,8 +8,14 @@ function verifyTeacherToken(req, res, next) {
     return res.status(401).json({ message: 'Access Denied: Teacher login required.' });
   }
 
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    console.error('JWT_SECRET is missing from .env');
+    return res.status(500).json({ message: 'Server authentication configuration error.' });
+  }
+
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'communicare_secret_key_2026');
+    const decoded = jwt.verify(token, secret);
     if (decoded.role !== 'teacher') {
       return res.status(403).json({ message: 'Forbidden: Teacher role required.' });
     }
