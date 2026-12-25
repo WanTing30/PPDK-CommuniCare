@@ -582,9 +582,10 @@ const queueOfflineSelection = (symbol) => {
 
         <Link
           to="/child/feelings-choices"
-          className="glass-pill nav-back-link"
+          className="glass-pill nav-activity-link"
         >
-          😊 Feelings & Choices
+          <span>Feelings &amp; Choices</span>
+          <span className="nav-arrow-right">→</span>
         </Link>
         </div>
 
