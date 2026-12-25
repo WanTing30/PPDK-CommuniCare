@@ -66,7 +66,6 @@ export const symbols = [
   { id: 45, name: 'Why', image: '/symbols/think.png', category: 'Questions', level: 'Advanced' },
   { id: 46, name: 'Understand', emoji: '/symbols/understand.jpeg', category: 'Word', level: 'Advanced' },
   { id: 47, name: 'Different', emoji: '/symbols/different.jpeg', category: 'Word', level: 'Advanced' },
-  //dont know 
 ];
 
 export default symbols;
