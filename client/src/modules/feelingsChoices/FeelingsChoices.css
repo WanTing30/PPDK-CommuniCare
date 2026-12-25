@@ -354,3 +354,44 @@
     transform: scale(0);
   }
 }
+
+/* Activity menu illustrations */
+.fc-icon-circle .fc-picture {
+  width: 76px;
+  height: 76px;
+  object-fit: contain;
+  background: white;
+  border-radius: 14px;
+  padding: 5px;
+  box-sizing: border-box;
+}
+
+
+/* Remove the coloured circles */
+.fc-menu-card .fc-icon-circle {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  width: 140px;
+  height: 120px;
+  margin-bottom: 6px;
+}
+
+/* Remove the white picture box */
+.fc-menu-card .fc-icon-circle .fc-picture {
+  width: 120px;
+  height: 110px;
+  object-fit: contain;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  mix-blend-mode: multiply;
+}
+
+.fc-menu-card.fc-feelings strong {
+  color: #0f766e;
+}
+
+.fc-menu-card.fc-choices strong {
+  color: #0369a1;
+}
