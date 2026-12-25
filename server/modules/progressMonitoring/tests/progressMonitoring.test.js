@@ -46,9 +46,9 @@ const stats = (summary, key) =>
   Object.fromEntries(summary.metrics.find((m) => m.key === key).data.map((s) => [s.id, s]));
 
 describe('Functions', () => {
-  test('overview lists only the students of this teacher', async () => {
+  test('overview lists the students of every teacher', async () => {
     const { students } = await (await call('/overview')).json();
-    assert.deepEqual(students.map((s) => s.name), ['Aiman', 'Mei Ling']);
+    assert.deepEqual(students.map((s) => s.name), ['Aiman', 'Mei Ling', 'Other Class']);
     assert.equal(students[0].selections, 4);
     assert.equal(students[0].activities, 2);
     assert.equal(students[0].active_days, 3);
@@ -100,7 +100,7 @@ describe('Functions', () => {
     const pdf = await call(`/reports/${report_id}/pdf`);
     assert.equal(pdf.status, 200);
     assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
-    assert.equal((await call(`/reports/${report_id}/pdf`, { token: sign(2) })).status, 403);
+    assert.equal((await call(`/reports/${report_id}/pdf`, { token: sign(2) })).status, 200);
   });
 
   test('invalid input is rejected', async () => {
@@ -126,15 +126,19 @@ describe('Security', () => {
       assert.equal((await call('/overview', { token })).status, 403);
     }
   });
-  test("another teacher's student -> 403, own student -> 200", async () => {
+  test('every logged-in teacher can open every student', async () => {
     for (const url of routes) {
-      const response = await call(url);
-      assert.equal(response.status, 403);
-      assert.equal((await response.json()).code, 'NOT_YOUR_STUDENT');
-      assert.equal((await call(url, { token: sign(2) })).status, 200);
+      for (const teacher of [1, 2]) {
+        assert.equal((await call(url, { token: sign(teacher) })).status, 200);
+      }
     }
-    const report = await call('/students/3/reports', { method: 'POST', body: '{}' });
-    assert.equal(report.status, 403);
+  });
+  test('a report records which teacher created it', async () => {
+    const response = await call('/students/3/reports', { method: 'POST', body: '{}' });
+    assert.equal(response.status, 201);
+    const { report_id } = await response.json();
+    const [row] = await db.sql`SELECT teacher_id FROM progress_report WHERE report_id = ${report_id}`;
+    assert.equal(row.teacher_id, 1);
   });
 });
 

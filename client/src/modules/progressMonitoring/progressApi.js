@@ -46,11 +46,10 @@ export async function fetchAndSave(url) {
   return entry;
 }
 
-// 'login' = session ended, 'denied' = not this teacher's student,
-// 'missing' = no such student, 'offline' = server or database unreachable
+// 'login' = session ended, 'missing' = no such student,
+// 'offline' = server or database unreachable
 export function getErrorType(error) {
   const status = error.response?.status;
-  if (error.response?.data?.code === 'NOT_YOUR_STUDENT') return 'denied';
   if (status === 401 || status === 403) return 'login';
   if (status === 400 || status === 404) return 'missing';
   return 'offline';

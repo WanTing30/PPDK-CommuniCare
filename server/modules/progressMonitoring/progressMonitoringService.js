@@ -27,7 +27,7 @@ const metrics = loadMetrics();
 
 async function findStudent(studentId) {
   const [student] = await db.sql`
-    SELECT student_id, teacher_id, name, age, communication_level
+    SELECT student_id, name, age, communication_level
     FROM student_profile
     WHERE student_id = ${studentId}
   `;
@@ -67,7 +67,7 @@ async function getStudentSummary(student, range) {
   return { student, range, metrics: results };
 }
 
-async function getOverview(teacherId, { from, to }) {
+async function getOverview({ from, to }) {
   return db.sql`
     SELECT
       s.student_id,
@@ -116,7 +116,6 @@ async function getOverview(teacherId, { from, to }) {
           FROM activity_attempt WHERE student_id = s.student_id)
       ) AS last_active
     FROM student_profile s
-    WHERE s.teacher_id = ${teacherId}
     ORDER BY s.name
   `;
 }
@@ -181,10 +180,9 @@ async function saveReport({ studentId, teacherId, totals, snapshot }) {
 
 async function findReport(reportId) {
   const [report] = await db.sql`
-    SELECT r.report_id, r.student_id, r.summary, s.teacher_id
-    FROM progress_report r
-    JOIN student_profile s ON s.student_id = r.student_id
-    WHERE r.report_id = ${reportId}
+    SELECT report_id, summary
+    FROM progress_report
+    WHERE report_id = ${reportId}
   `;
   return report;
 }

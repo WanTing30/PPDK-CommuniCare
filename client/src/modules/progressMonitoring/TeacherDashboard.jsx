@@ -14,7 +14,7 @@ export default function TeacherDashboard() {
   return (
     <PageLayout
       title="Progress Monitoring"
-      subtitle="See how your students communicate and take part"
+      subtitle="See how all students communicate and take part"
       back={{ to: '/teacher/profiles', label: 'Student Profiles' }}
       days={days}
       onDaysChange={(value) => setParams({ days: value }, { replace: true })}
@@ -35,10 +35,7 @@ export default function TeacherDashboard() {
       <section className="pm-card">
         <h2>Students</h2>
         {students.length === 0 ? (
-          <p className="pm-muted">
-            No students are linked to your account. Only students created with your own login appear
-            here, to protect their privacy.
-          </p>
+          <p className="pm-muted">No students yet. Add a student in Student Profiles first.</p>
         ) : (
           <div className="pm-scroll">
             <table className="pm-table">
