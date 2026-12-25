@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import PageLayout from './PageLayout';
 import MetricCard from './MetricCard';
 import HistoryList from './HistoryList';
+import NotesCard from './NotesCard';
 import useProgressData from './useProgressData';
 import { downloadReport } from './progressApi';
 import { formatDay } from './format';
@@ -47,6 +48,7 @@ export default function StudentProgress() {
         </div>
       )}
     >
+      <NotesCard key={studentId} studentId={studentId} days={days} />
       {metrics?.map((metric) => <MetricCard key={metric.key} metric={metric} />)}
       <HistoryList key={`${studentId}-${days}`} studentId={studentId} days={days} />
     </PageLayout>

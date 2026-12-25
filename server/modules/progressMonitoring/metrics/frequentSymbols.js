@@ -16,7 +16,7 @@ module.exports = {
         AND date(ss.selected_at, ${TIME_ZONE_OFFSET}) BETWEEN ${from} AND ${to}
       GROUP BY ps.symbol_id
       ORDER BY total DESC, ps.symbol_name
-      LIMIT 10
+      LIMIT 5
     `;
 
     return rows.map((row) => ({

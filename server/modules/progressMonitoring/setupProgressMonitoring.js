@@ -11,11 +11,23 @@ const REPORT_TABLE = `
     FOREIGN KEY (teacher_id) REFERENCES teacher(teacher_id) ON DELETE CASCADE
   )`;
 
+const NOTE_TABLE = `
+  CREATE TABLE IF NOT EXISTS teacher_note (
+    note_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL,
+    teacher_id INTEGER NOT NULL,
+    note TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (student_id) REFERENCES student_profile(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (teacher_id) REFERENCES teacher(teacher_id) ON DELETE CASCADE
+  )`;
+
 // Performance: find one student's rows without reading the whole table
 const INDEXES = {
   idx_session_student: 'communication_session(student_id, start_time)',
   idx_selection_session: 'symbol_selection(session_id, selected_at)',
-  idx_attempt_student: 'activity_attempt(student_id, attempted_at)'
+  idx_attempt_student: 'activity_attempt(student_id, attempted_at)',
+  idx_note_student: 'teacher_note(student_id, created_at)'
 };
 
 async function setup(db, apply) {
@@ -24,6 +36,7 @@ async function setup(db, apply) {
   const changes = [];
 
   if (!existing.has('progress_report')) changes.push(['progress_report', REPORT_TABLE]);
+  if (!existing.has('teacher_note')) changes.push(['teacher_note', NOTE_TABLE]);
   for (const [name, target] of Object.entries(INDEXES)) {
     if (!existing.has(name)) changes.push([name, `CREATE INDEX IF NOT EXISTS ${name} ON ${target}`]);
   }
@@ -34,7 +47,7 @@ async function setup(db, apply) {
   return changes.map(([name]) => name);
 }
 
-module.exports = { setup };
+module.exports = { setup, NOTE_TABLE };
 
 if (require.main === module) {
   const apply = process.argv.includes('--apply');
