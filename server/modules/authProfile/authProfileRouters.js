@@ -6,8 +6,10 @@ const db = require('../../database');
 const { verifyTeacherToken } = require('./authMiddleware');
 
 const router = express.Router();
+const VALID_LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+const VALID_SIZES = ['Small', 'Medium', 'Large'];
 
-// 1. Register a New Teacher Account
+//Register a New Teacher Account
 router.post('/register', async (req, res) => {
   const cleanName = (req.body.name || '').trim();
   const cleanEmail = (req.body.email || '').trim().toLowerCase();
@@ -32,6 +34,17 @@ router.post('/register', async (req, res) => {
   }
 
   try {
+    const existingTeacher = await db.sql`
+      SELECT teacher_id
+      FROM teacher
+      WHERE LOWER(email) = ${cleanEmail}
+    `;
+
+    if (existingTeacher.length > 0) {
+      return res.status(409).json({
+        message: 'An account with this email already exists'
+      });
+    }
     const hash = await bcrypt.hash(password, 10);
 
     const result = await db.sql`
@@ -46,15 +59,15 @@ router.post('/register', async (req, res) => {
     });
 
   } catch (err) {
-    res.status(400).json({
-      message: 'Email already exists or invalid data',
-      error: err.message
+    console.error('Teacher registration failed:', err);
+    res.status(500).json({
+      message: 'Unable to register teacher account'
     });
   }
 });
 
 
-// 2. Teacher Login
+//Teacher Login
 router.post('/login', async (req, res) => {
   const cleanEmail = (req.body.email || '').trim().toLowerCase();
   const password = req.body.password || '';
@@ -91,13 +104,20 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    if (!process.env.JWT_SECRET) {
+      console.error('JWT_SECRET is missing from .env');
+      return res.status(500).json({
+        message: 'Server authentication configuration error'
+      });
+    }
+
     const token = jwt.sign(
       {
         teacher_id: teacher.teacher_id,
         email: teacher.email,
         role: 'teacher'
       },
-      process.env.JWT_SECRET || 'communicare_secret_key_2026',
+      process.env.JWT_SECRET,
       { expiresIn: '8h' }
     );
 
@@ -111,12 +131,13 @@ router.post('/login', async (req, res) => {
     });
 
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Teacher login failed:', err);
+    res.status(500).json({ message: 'Unable to log in right now' });
   }
 });
 
 
-// 3. Get All Student Profiles + Preferences
+//Get All Student Profiles + Preferences
 router.get('/students', async (req, res) => {
   try {
     const students = await db.sql`
@@ -133,12 +154,12 @@ router.get('/students', async (req, res) => {
     res.json(students);
 
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Failed to fetch students:', err);
+    res.status(500).json({ message: 'Unable to load student profiles' });
   }
 });
 
-
-// 4. Create Student Profile + Preferences
+//Create Student Profile + Preferences
 router.post('/students', verifyTeacherToken, async (req, res) => {
   const cleanName = (req.body.name || '').trim();
   const parsedAge = Number(req.body.age);
@@ -160,6 +181,21 @@ router.post('/students', verifyTeacherToken, async (req, res) => {
   if (!Number.isInteger(parsedAge) || parsedAge < 1 || parsedAge > 30) {
     return res.status(400).json({
       message: 'Age must be a valid number between 1 and 30'
+    });
+  }
+
+  const level = communication_level || 'Beginner';
+  const size = symbol_size || 'Large';
+
+  if (!VALID_LEVELS.includes(level)) {
+    return res.status(400).json({
+      message: 'Communication level must be Beginner, Intermediate, or Advanced'
+    });
+  }
+
+  if (!VALID_SIZES.includes(size)) {
+    return res.status(400).json({
+      message: 'Symbol size must be Small, Medium, or Large'
     });
   }
 
@@ -210,12 +246,13 @@ router.post('/students', verifyTeacherToken, async (req, res) => {
       }
     }
 
-    res.status(500).json({ error: err.message });
+    console.error('Create student failed:', err);
+    res.status(500).json({ message: 'Unable to create student profile' });
   }
 });
 
 
-// 5. Update Student Profile + Preferences
+//Update Student Profile + Preferences
 router.put('/students/:id', verifyTeacherToken, async (req, res) => {
   const studentId = Number(req.params.id);
   const cleanName = (req.body.name || '').trim();
@@ -246,6 +283,21 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
     });
   }
 
+  const level = communication_level || 'Beginner';
+  const size = symbol_size || 'Large';
+
+  if (!VALID_LEVELS.includes(level)) {
+    return res.status(400).json({
+      message: 'Communication level must be Beginner, Intermediate, or Advanced'
+    });
+  }
+
+  if (!VALID_SIZES.includes(size)) {
+    return res.status(400).json({
+      message: 'Symbol size must be Small, Medium, or Large'
+    });
+  }
+
   try {
     const existing = await db.sql`
       SELECT student_id
@@ -264,7 +316,7 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
       SET
         name = ${cleanName},
         age = ${parsedAge},
-        communication_level = ${communication_level}
+        communication_level = ${level}
       WHERE student_id = ${studentId}
     `;
 
@@ -272,7 +324,7 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
       UPDATE communication_preference
       SET
         audio_enabled = ${audio_enabled ? 1 : 0},
-        symbol_size = ${symbol_size},
+        symbol_size = ${size},
         preferred_language = ${preferred_language}
       WHERE student_id = ${studentId}
     `;
@@ -282,12 +334,13 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
     });
 
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Update student failed:', err);
+    res.status(500).json({ message: 'Unable to update student profile' });
   }
 });
 
 
-// 6. Delete Student Profile
+//Delete Student Profile
 router.delete('/students/:id', verifyTeacherToken, async (req, res) => {
   const studentId = Number(req.params.id);
 
@@ -325,7 +378,8 @@ router.delete('/students/:id', verifyTeacherToken, async (req, res) => {
     });
 
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Delete student failed:', err);
+    res.status(500).json({ message: 'Unable to delete student profile' });
   }
 });
 

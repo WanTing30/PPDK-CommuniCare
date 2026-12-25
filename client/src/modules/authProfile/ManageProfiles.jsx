@@ -35,6 +35,7 @@ export default function ManageProfiles() {
       localStorage.removeItem('teacherToken');
       localStorage.removeItem('teacherName');
       localStorage.removeItem('teacherInfo');
+      localStorage.removeItem('progressMonitoringCache');
       navigate('/teacher/login');
       return true;
     }
@@ -92,6 +93,24 @@ export default function ManageProfiles() {
           payload,
           authHeaders
         );
+        try {
+          const active = JSON.parse(localStorage.getItem('activeStudent') || 'null');
+          if (active && Number(active.student_id) === Number(editingId)) {
+            const updatedActive = {
+              ...active,
+              name: payload.name,
+              age: Number(payload.age),
+              communication_level: payload.communication_level,
+              audio_enabled: payload.audio_enabled ? 1 : 0,
+              symbol_size: payload.symbol_size,
+              preferred_language: 'English'
+            };
+            localStorage.setItem('activeStudent', JSON.stringify(updatedActive));
+            localStorage.setItem('selectedStudent', JSON.stringify(updatedActive));
+          }
+        } catch {
+          // ignore storage parse error
+        }
       } else {
         await axios.post(
           '/api/auth-profile/students',
@@ -129,6 +148,15 @@ export default function ManageProfiles() {
         `/api/auth-profile/students/${id}`,
         authHeaders
       );
+      try {
+        const active = JSON.parse(localStorage.getItem('activeStudent') || 'null');
+        if (active && Number(active.student_id) === Number(id)) {
+          localStorage.removeItem('activeStudent');
+          localStorage.removeItem('selectedStudent');
+        }
+      } catch {
+        // ignore storage parse error
+      }
       if (editingId === id) resetForm();
       fetchStudents();
     } catch (err) {
@@ -138,10 +166,11 @@ export default function ManageProfiles() {
     }
   };
 
-  const handleLogout = () => {
+    const handleLogout = () => {
     localStorage.removeItem('teacherToken');
     localStorage.removeItem('teacherName');
     localStorage.removeItem('teacherInfo');
+    localStorage.removeItem('progressMonitoringCache');
     navigate('/teacher/login');
   };
 
