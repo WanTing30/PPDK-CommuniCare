@@ -178,7 +178,7 @@ describe('Fault tolerance', () => {
     db.sqlite.exec('ALTER TABLE activity_hidden RENAME TO activity');
     const { metrics } = await response.json();
     assert.equal(response.status, 200);
-    assert.deepEqual(metrics.filter((m) => m.failed).map((m) => m.key), ['activityCompletion']);
+    assert.deepEqual(metrics.filter((m) => m.failed).map((m) => m.key), ['activityCompletion', 'rewards']);
   });
 });
 

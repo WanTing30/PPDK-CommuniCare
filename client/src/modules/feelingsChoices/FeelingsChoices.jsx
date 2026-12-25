@@ -196,7 +196,7 @@ export default function FeelingsChoices() {
       }
 
       setFinished(true);
-      speak('Well done!');
+      speak(`Well done! You earned ${answers.length} stars!`);
 
     } else {
       setIndex(index + 1);
@@ -268,11 +268,21 @@ export default function FeelingsChoices() {
         /* Completion screen */
         <main className="fc-content">
 
-          <span className="fc-emoji">⭐</span>
+          {/* One star for every question answered */}
+          <div className="fc-stars" role="img" aria-label={`${answers.length} stars`}>
+            {answers.map((answer, position) => (
+              <span
+                key={answer.activity_code}
+                style={{ animationDelay: `${position * 0.15}s` }}
+              >
+                ⭐
+              </span>
+            ))}
+          </div>
 
           <h1>Well done!</h1>
 
-          <p>You completed the activity.</p>
+          <p>You earned {answers.length} stars!</p>
 
           <p role="status">
             {saveMessage}
