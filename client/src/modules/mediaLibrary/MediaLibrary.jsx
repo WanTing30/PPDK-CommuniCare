@@ -251,7 +251,7 @@ export default function MediaLibrary() {
             <span className="ml-eyebrow">PPDK CommuniCare · Teacher Portal</span>
             <h1>Picture &amp; Audio Library</h1>
             <p>Manage the visual symbols and audio resources used in communication.</p>
-            <span className="ml-welcome">Welcome, {getTeacherName()}</span>
+            <span className="ml-welcome">Welcome, {getTeacherName()}!</span>
           </div>
           <div className="ml-header-actions">
             <button className="ml-btn ml-btn-light" onClick={() => navigate('/teacher/profiles')}>Student Profiles</button>
