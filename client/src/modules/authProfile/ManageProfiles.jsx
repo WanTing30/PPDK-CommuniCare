@@ -43,7 +43,7 @@ export default function ManageProfiles() {
 
   const fetchStudents = () => {
     axios
-      .get('http://localhost:5000/api/auth-profile/students')
+      .get('/api/auth-profile/students')
       .then((res) => {
         setStudents(res.data);
         localStorage.setItem('cachedStudents', JSON.stringify(res.data));
@@ -88,13 +88,13 @@ export default function ManageProfiles() {
       };
       if (editingId) {
         await axios.put(
-          `http://localhost:5000/api/auth-profile/students/${editingId}`,
+          `/api/auth-profile/students/${editingId}`,
           payload,
           authHeaders
         );
       } else {
         await axios.post(
-          'http://localhost:5000/api/auth-profile/students',
+          '/api/auth-profile/students',
           payload,
           authHeaders
         );
@@ -126,7 +126,7 @@ export default function ManageProfiles() {
     if (!window.confirm('Delete this student profile?')) return;
     try {
       await axios.delete(
-        `http://localhost:5000/api/auth-profile/students/${id}`,
+        `/api/auth-profile/students/${id}`,
         authHeaders
       );
       if (editingId === id) resetForm();
@@ -192,7 +192,7 @@ export default function ManageProfiles() {
           <div>
             <span style={styles.badge}>PPDK CommuniCare • Teacher Portal</span>
             <h2 style={styles.pageTitle}>Student Profiles & Preferences</h2>
-            <p style={styles.welcomeText}>Welcome, {teacherName}</p>
+            <p style={styles.welcomeText}>Welcome, {teacherName}!</p>
           </div>
 
           <div style={styles.headerActions}>

@@ -57,7 +57,7 @@ export default function ProfileSelect() {
       }
 
       try {
-        const res = await axios.get('http://localhost:5000/api/auth-profile/students', { timeout: 8000 });
+        const res = await axios.get('/api/auth-profile/students', { timeout: 8000 });
         setStudents(res.data);
         const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         localStorage.setItem('cachedStudents', JSON.stringify(res.data));

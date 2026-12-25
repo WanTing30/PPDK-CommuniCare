@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://localhost:5000/api/progress-monitoring',
+  baseURL: '/api/progress-monitoring',
   timeout: 10000
 });
 

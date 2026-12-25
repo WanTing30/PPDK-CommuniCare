@@ -34,11 +34,14 @@ const getInitials = (name = '') => {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 };
 
+// teacher audio is alrdy downloaded so. it is kept outside the component,
+// so it still plays offline after leaving the board and coming back
+const audioPlayers = new Map();
+
 function CommunicationBoard(){
   const [sessionId, setSessionId] = useState(null);
   const sessionIdRef = useRef(null);
   const sessionPromiseRef = useRef(null);
-  const audioPlayersRef = useRef({});
   const [activeStudent] = useState(() => {
     return JSON.parse(localStorage.getItem('activeStudent') || 'null');
   });
@@ -81,7 +84,7 @@ function CommunicationBoard(){
         // Reuse the same request if Strict Mode runs the effect twice.
         if (!sessionPromiseRef.current) {
           sessionPromiseRef.current = fetch(
-            'http://localhost:5000/api/communication-board/sessions',
+            '/api/communication-board/sessions',
             {
               method: 'POST',
               headers: {
@@ -123,7 +126,7 @@ return () => {
   if (id) {
     if (navigator.onLine) {
       fetch(
-        `http://localhost:5000/api/communication-board/sessions/${id}/end`,
+        `/api/communication-board/sessions/${id}/end`,
         {
           method: 'PATCH',
           keepalive: true
@@ -176,7 +179,7 @@ return () => {
 
       try {
         const response = await fetch(
-          `http://localhost:5000/api/communication-board/favourites/${studentId}`
+          `/api/communication-board/favourites/${studentId}`
         );
 
         if (!response.ok) {
@@ -250,7 +253,7 @@ useEffect(() => {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/communication-board/symbols?student_id=${studentId}`,
+        `/api/communication-board/symbols?student_id=${studentId}`,
         { signal: AbortSignal.timeout(8000) }
       );
 
@@ -297,35 +300,31 @@ useEffect(() => {
 
 // Download teacher audio early so it plays immediately when a picture is tapped
 useEffect(() => {
-  let cancelled = false;
-  const players = {};
-  audioPlayersRef.current = players;
-
   symbols.filter((symbol) => symbol.audio).forEach(async (symbol) => {
+    if (audioPlayers.has(symbol.audio)) return;
+
     try {
       const response = await fetch (symbol.audio);
       if (!response.ok) return;
 
       const blob = await response.blob();
-      if (!cancelled) players[symbol.id] = new Audio(URL.createObjectURL(blob));
+      audioPlayers.set(symbol.audio, new Audio(URL.createObjectURL(blob)));
     } catch {
       console.warn('Audio not available, using text-to-speech:', symbol.name);
     }
   });
-
-  return () => {
-    cancelled = true;
-    Object.values(players).forEach((player) => URL.revokeObjectURL(player.src));
-  };
 }, [symbols]);
 
 const speakText = (text) => {
+  window.speechSynthesis.cancel(); // stops the previous word so this one starts immediately
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 };
 
 // Play the teacher's audio, or read the name aloud if there is none
 const playSymbol = (symbol) => {
-  const player = audioPlayersRef.current[symbol.id];
+  if (activeStudent?.audio_enabled === 0) return; // sound is turned off for this student
+
+  const player = audioPlayers.get(symbol.audio);
   if (!player) return speakText(symbol.name);
 
   player.currentTime = 0;
@@ -390,7 +389,7 @@ const playSymbol = (symbol) => {
       }
 
       const response = await fetch(
-        `http://localhost:5000/api/communication-board/sessions/${activeSessionId}/selections`,
+        `/api/communication-board/sessions/${activeSessionId}/selections`,
         {
           method: 'POST',
           headers: {
@@ -496,8 +495,8 @@ const queueOfflineSelection = (symbol) => {
     try {
       const response = await fetch(
         shouldBeFavourite
-          ? 'http://localhost:5000/api/communication-board/favourites'
-          : `http://localhost:5000/api/communication-board/favourites/${studentId}/${id}`,
+          ? '/api/communication-board/favourites'
+          : `/api/communication-board/favourites/${studentId}/${id}`,
         {
           method: shouldBeFavourite ? 'PUT' : 'DELETE',
           headers: {

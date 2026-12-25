@@ -49,7 +49,7 @@ export async function syncPendingActivities() {
 
     for (const attempt of activities) {
       const response = await fetch(
-        'http://localhost:5000/api/feelings-choices/attempts',
+        '/api/feelings-choices/attempts',
         {
           method: 'POST',
           headers: {
