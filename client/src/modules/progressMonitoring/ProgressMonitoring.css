@@ -22,14 +22,14 @@
 .pm-header, .pm-toolbar, .pm-card-head {
   display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between;
 }
-.pm-header { background: linear-gradient(120deg, #0f766e 0%, #115e59 100%); color: #fff; }
-.pm-header p { margin: 4px 0 0; color: #ccfbf1; }
-.pm-header .pm-btn { border-color: transparent; }
-.pm-header .pm-btn:focus-visible { outline-color: #fff; }
+.pm-header { background: rgba(255, 255, 255, 0.92); color: #1e293b; border: 1px solid rgba(255, 255, 255, 0.95); }
+.pm-header p { margin: 4px 0 0; color: #64748b; }
+.pm-header .pm-btn { border-color: #cbd5e1; }
+.pm-header .pm-btn:focus-visible { outline-color: #0f766e; }
 .pm-card-head h2 { margin: 0; }
 .pm-badge {
   display: inline-block; margin-bottom: 8px; padding: 4px 12px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16); color: #fff;
+  background: #f0fdfa; color: #0f766e; border: 1px solid #99f6e4;
   font-size: 11px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
 }
 .pm-actions, .pm-periods { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -51,7 +51,7 @@
 .pm-btn:focus-visible, .pm-details summary:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
 .pm-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .pm-btn[aria-pressed='true'], .pm-btn-primary { border-color: #0f766e; background: #0f766e; color: #fff; }
-.pm-btn-danger { border-color: #dc2626; background: #dc2626; color: #fff; }
+.pm-btn-danger { border-color: #ef4444; background: #ef4444; color: #fff; }
 
 .pm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0; }
 .pm-stats > div { padding: 16px 18px; border-radius: 14px; background: #f0fdfa; }
