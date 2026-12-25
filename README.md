@@ -1,23 +1,92 @@
-# PPDK-CommuniCare
-CSE341-Group8-CommuniCare
 # PPDK CommuniCare — Quality-Driven Software Prototype
-**Course:** CKS221 / CSE341 Software Architecture and Design (Semester 1, 2026/2027)  
-**Group:** Group 8 (PPDK USM Case Study)
 
-## 1. System Architecture Overview
-This prototype implements the **Three-Tier Architecture** designed in Assignment 1:
-- **Presentation Tier (`/client`):** Separate distraction-free **Child Client** (with Local Cache) and **Teacher Client**.
-- **Application Tier (`/server`):** Modular REST API organized into 5 core subsystems (`authProfile`, `communicationBoard`, `feelingsChoices`, `mediaLibrary`, `progressMonitoring`).
-- **Data Tier (`/database` & `/server/uploads`):** MySQL relational database and local file storage for picture symbols and audio assets.
+**Course:** CKS221 / CSE341 Software Architecture and Design (Semester I, 2026/2027)  
+**Group:** Group 8
+
+A web and tablet learning platform for children with special needs at **PPDK USM**, enabling children to express needs, feelings and choices with picture symbols and instant audio feedback while teachers manage profiles, personalise media and track progress.
+
+| Name | Matric No |
+|---|---|
+| Noor Farah Mahnisa Binti Saleh | 23303662 |
+| Nur Irdina Binti Zamzuri | 23303964 |
+| Shafiqa Aliya Binti Shahrul Azmi | 22306913 |
+| Afiza Syahirah Binti Saharuddin | 23302422 |
+| Ooi Wan Ting | 23302517 |
+
+---
+
+## 1. System Architecture
+Implements the **Three-Tier Architecture** from Assignment 1:
+- **Presentation Tier (`/client` — React + Vite + PWA):** Separate distraction-free **Child Client** (with Local Cache) and JWT-protected **Teacher Client**.
+- **Application Tier (`/server` — Express REST API):** Organized into 5 modules:
+  1. `authProfile` — Teacher login/register (JWT + bcrypt), student profiles & communication preferences.
+  2. `communicationBoard` — Picture symbols, audio playback, Sentence Builder, favourites & offline sync.
+  3. `feelingsChoices` — *Learn Feelings* & *Make a Choice* activities with star rewards & offline sync.
+  4. `mediaLibrary` — Symbol & category management, audio upload/recording & per-student personalisation.
+  5. `progressMonitoring` — Class overview, pluggable progress metrics, history & PDF report generation.
+- **Data Tier (`server/config/database/` & `/uploads`):** SQLite Cloud relational database (`schema.sql`) and local file storage for symbol images and audio files.
+
+---
 
 ## 2. Quality Attributes Demonstrated
-1. **Usability & Accessibility:** Dedicated Child Client interface with large touch buttons, minimal clutter, and instant audio playback.
-2. **Modularity & Extensibility:** Decoupled 5-module backend architecture allowing new activities and symbol categories to be added dynamically without modifying core code.
-3. **Fault Tolerance / Offline Resilience:** Child Client caches symbols and queues `ActivityAttempt` records locally during network loss, automatically syncing once reconnected.
-4. **Performance (<100ms Feedback):** Client-side audio preloading ensures sub-100ms visual and audio response on symbol tap.
-5. **Security:** Role-based access control separating child screens from authenticated teacher routes.
+1. **Usability & Accessibility:** Distraction-free Child Client, `>= 44px` touch targets, configurable symbol sizes (`Small`/`Medium`/`Large`), communication levels, audio toggle, and star rewards.
+2. **Modularity & Extensibility:** Decoupled 5-module structure; new progress metrics auto-load from `server/modules/progressMonitoring/metrics/` without editing core code (demo metric in `demo/symbolCategories.js`).
+3. **Fault Tolerance / Offline Resilience:** Caches profiles, symbols, and media locally; queues selections, favourites, and activity attempts offline and auto-syncs on reconnect.
+4. **Performance (`<100ms` Feedback):** Pre-warmed local TTS voices, preloaded audio blobs, cached images, and SQLite composite indexes for fast progress queries.
+5. **Security (RBAC):** Role-based access control separating Child routes from JWT-protected Teacher routes, password hashing (`bcryptjs`), input validation, and upload/path checks.
 
-## 3. Setup Instructions
-1. Import `database/schema.sql` and `database/seed.sql` into MySQL.
-2. Navigate to `/server`, run `npm install`, configure `.env`, and run `npm start`.
-3. Navigate to `/client`, run `npm install`, and run `npm run dev`.
+---
+
+## 3. Setup & Running Instructions
+
+### Prerequisites
+- Node.js v18+
+- SQLite Cloud database URL
+
+### Installation
+1. Install dependencies:
+   ```bash
+   npm install
+   npm install --prefix client
+   ```
+2. Create a `.env` file in the project root (based on `.env.example` — never commit `.env`):
+   ```env
+   PORT=5000
+   JWT_SECRET=your_secret_key
+   DATABASE_URL=sqlitecloud://your-host:8860/your-database?apikey=your_api_key
+   ```
+3. *(First-time database setup only)* Seed activity records and create performance indexes:
+   ```bash
+   node server/modules/feelingsChoices/setupFeelingsChoices.js --apply
+   node server/modules/progressMonitoring/setupProgressMonitoring.js --apply
+   ```
+
+### Run on Laptop (Online & Offline)
+```bash
+npm start
+```
+Open the **Local** URL shown in the terminal (`http://localhost:5173`). For offline testing, open a student's board once while online first.
+
+### Run on Tablet over Wi-Fi (Offline PWA Demo)
+Stop `npm start` first (`Ctrl+C`), then run:
+```bash
+# Terminal 1 (Backend)
+npm run server
+
+# Terminal 2 (Production PWA Build & Preview)
+npm run build --prefix client
+npm run preview --prefix client
+```
+- Open the **Network** URL on port **`4173`** (`http://<laptop-IP>:4173`) on a tablet connected to the same Wi-Fi.
+- In Chrome on the tablet, enable `chrome://flags/#unsafely-treat-insecure-origin-as-secure` with `http://<laptop-IP>:4173`, open the board and refresh once while online, then turn off Wi-Fi to test offline mode.
+
+---
+
+## 4. Automated Tests
+```bash
+# Module 5: Functions, Security, Modularity, Fault Tolerance, PDF Safety & Performance
+npm run test:module5
+
+# Module 3: Offline Activity Storage & Sync Queue
+node --test client/src/modules/feelingsChoices/activityStorage.test.mjs
+```
