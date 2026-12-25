@@ -29,13 +29,9 @@ function OptionPicture({ option }) {
     };
   }, [option.image]);
 
-  if (!src) {
-    return (
-      <span className="fc-emoji">
-        {option.emoji}
-      </span>
-    );
-  }
+if (!src) {
+  return null;
+}
 
   return (
     <img
@@ -248,19 +244,24 @@ export default function FeelingsChoices() {
           className="fc-card fc-menu-card fc-feelings"
           onClick={() => startActivity('feelings')}
           >
-          <span className="fc-icon-circle fc-icon-feelings">😊</span>
+          <span className="fc-icon-circle fc-icon-feelings">
+  <OptionPicture option={{ image: '/feelings-choices/learn-feelings.png' }} />
+</span>
           <strong>Learn Feelings</strong>
           <span className="fc-card-sub">Recognise emotions</span>
           </button>
 
-          <button
-          className="fc-card fc-menu-card fc-choices"
-          onClick={() => startActivity('choices')}
-          >
-          <span className="fc-icon-circle fc-icon-choices">🌈</span>
-          <strong>Make a Choice</strong>
-          <span className="fc-card-sub">Express preferences</span>
-          </button>
+<button
+  className="fc-card fc-menu-card fc-choices"
+  onClick={() => startActivity('choices')}
+>
+  <span className="fc-icon-circle fc-icon-choices">
+    <OptionPicture option={{ image: '/feelings-choices/make-a-choice.png' }} />
+  </span>
+
+  <strong>Make a Choice</strong>
+  <span className="fc-card-sub">Express preferences</span>
+</button>
 
           </div>
 
