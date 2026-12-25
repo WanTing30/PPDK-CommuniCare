@@ -29,13 +29,9 @@ function OptionPicture({ option }) {
     };
   }, [option.image]);
 
-  if (!src) {
-    return (
-      <span className="fc-emoji">
-        {option.emoji}
-      </span>
-    );
-  }
+if (!src) {
+  return null;
+}
 
   return (
     <img
@@ -65,6 +61,21 @@ export default function FeelingsChoices() {
       return null;
     }
   });
+
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+useEffect(() => {
+  const handleOnline = () => setIsOnline(true);
+  const handleOffline = () => setIsOnline(false);
+
+  window.addEventListener('online', handleOnline);
+  window.addEventListener('offline', handleOffline);
+
+  return () => {
+    window.removeEventListener('online', handleOnline);
+    window.removeEventListener('offline', handleOffline);
+  };
+}, []);
 
   // Preload pictures for offline access
   useEffect(() => {
@@ -215,20 +226,36 @@ export default function FeelingsChoices() {
   return (
     <div className="fc-page">
 
-      <header className="fc-header">
-        <span className="fc-brand">
-          PPDK CommuniCare
-        </span>
+<header className="fc-header">
+  <button
+    className="fc-back"
+    onClick={() => navigate(student ? '/child/board' : '/')}
+  >
+    Back
+  </button>
 
-        <button
-          className="fc-button"
-          onClick={() => navigate(
-            student ? '/child/board' : '/'
-          )}
-        >
-          Back
-        </button>
-      </header>
+  <div className="fc-header-right">
+    <div className="fc-student">
+      <span className="fc-avatar">
+        {(student?.name || 'S').charAt(0).toUpperCase()}
+      </span>
+
+      <div>
+        <strong>{student?.name || 'Student'}</strong>
+        {student?.communication_level && (
+          <small>{student.communication_level}</small>
+        )}
+      </div>
+    </div>
+
+    <div className="fc-connection" role="status">
+      <span
+        className={`fc-status-dot ${isOnline ? 'online' : 'offline'}`}
+      />
+      {isOnline ? 'Online' : 'Offline'}
+    </div>
+  </div>
+</header>
 
       {/* Activity menu */}
       {!mode ? (
@@ -241,25 +268,31 @@ export default function FeelingsChoices() {
 
           {!student && <p>Preview mode</p>}
 
-          <div className="fc-grid">
+<div className="fc-grid">
 
-            <button
-              className="fc-card fc-feelings"
-              onClick={() => startActivity('feelings')}
-            >
-              <span className="fc-emoji">😊</span>
-              <strong>Learn Feelings</strong>
-            </button>
+  <button
+    className="fc-card fc-feelings"
+    onClick={() => startActivity('feelings')}
+  >
+    <div className="fc-menu-pictures">
+      <OptionPicture option={{ image: '/symbols/happy.png' }} />
+      <OptionPicture option={{ image: '/symbols/sad.png' }} />
+    </div>
+    <strong>Learn Feelings</strong>
+  </button>
 
-            <button
-              className="fc-card fc-choices"
-              onClick={() => startActivity('choices')}
-            >
-              <span className="fc-emoji">🌈</span>
-              <strong>Make a Choice</strong>
-            </button>
+  <button
+    className="fc-card fc-choices"
+    onClick={() => startActivity('choices')}
+  >
+    <div className="fc-menu-pictures">
+      <OptionPicture option={{ image: '/symbols/apple.png' }} />
+      <OptionPicture option={{ image: '/symbols/water.png' }} />
+    </div>
+    <strong>Make a Choice</strong>
+  </button>
 
-          </div>
+</div>
 
         </main>
 
@@ -312,7 +345,7 @@ export default function FeelingsChoices() {
             className="fc-button"
             onClick={() => speak(question.question)}
           >
-            🔊 Listen
+            Listen
           </button>
 
           {/* Answer options */}
