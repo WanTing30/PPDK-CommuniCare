@@ -241,10 +241,17 @@ useEffect(() => {
   const fetchSymbols = async () => {
     const studentId = activeStudent?.student_id || '';
     const CACHE_KEY = `communicationSymbols-${studentId}`;
+    const cachedSymbols = localStorage.getItem(CACHE_KEY);
+
+    if (cachedSymbols) {
+      setSymbols(JSON.parse(cachedSymbols));
+      setLoading(false);
+    }
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/communication-board/symbols?student_id=${studentId}`
+        `http://localhost:5000/api/communication-board/symbols?student_id=${studentId}`,
+        { signal: AbortSignal.timeout(8000) }
       );
 
       if (!response.ok) {
@@ -263,29 +270,20 @@ useEffect(() => {
         audio: symbol.audio_path
       }));
 
-      // Save the latest symbols locally
-      localStorage.setItem(
-        CACHE_KEY,
-        JSON.stringify(formattedSymbols)
-      );
+      // only redraw the board if something has changed
+      const latestSymbols = JSON.stringify(formattedSymbols);
+      if (latestSymbols !== cachedSymbols) {
+        localStorage.setItem(CACHE_KEY, latestSymbols);
+        setSymbols(formattedSymbols);
+      }
 
-      setSymbols(formattedSymbols);
-      setError('');
-
-      console.log('Symbols loaded from database and cached.');
+      console.log('Symbols are up to date.');
 
     } catch (err) {
       console.error('Online fetch failed:', err);
 
-      // Try loading previously cached symbols
-      const cachedSymbols = localStorage.getItem(CACHE_KEY);
-
-      if (cachedSymbols) {
-        setSymbols(JSON.parse(cachedSymbols));
-        setError('');
-
-        console.log('Symbols loaded from local cache.');
-      } else {
+      // Saved symbols are already on screen, so only show an error without them
+      if (!cachedSymbols) {
         setError('Unable to load communication symbols.');
       }
 
