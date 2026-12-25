@@ -16,7 +16,7 @@ for (const session of pendingSessions) {
     console.log('Syncing pending session:', session);
     console.log('Trying to sync session:', session);
     const response = await fetch(
-      `http://localhost:5000/api/communication-board/sessions/${session.session_id}/end`,
+      `/api/communication-board/sessions/${session.session_id}/end`,
       {
         method: 'PATCH',
         headers: {
@@ -91,7 +91,7 @@ const syncPendingSelections = async () => {
       // Only create a new session if no original session ID exists
       if (!sessionId) {
         const sessionResponse = await fetch(
-          'http://localhost:5000/api/communication-board/sessions',
+          '/api/communication-board/sessions',
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -112,7 +112,7 @@ const syncPendingSelections = async () => {
       // Save selections under the correct session
       for (const selection of selections) {
         const response = await fetch(
-          `http://localhost:5000/api/communication-board/sessions/${sessionId}/selections`,
+          `/api/communication-board/sessions/${sessionId}/selections`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -165,8 +165,8 @@ const syncPendingFavourites = async () => {
 
       const response = await fetch(
         favourite.is_favourite
-          ? 'http://localhost:5000/api/communication-board/favourites'
-          : `http://localhost:5000/api/communication-board/favourites/${favourite.student_id}/${favourite.symbol_id}`,
+          ? '/api/communication-board/favourites'
+          : `/api/communication-board/favourites/${favourite.student_id}/${favourite.symbol_id}`,
         {
           method: favourite.is_favourite ? 'PUT' : 'DELETE',
           headers: {

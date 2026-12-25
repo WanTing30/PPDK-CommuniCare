@@ -34,11 +34,14 @@ const getInitials = (name = '') => {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 };
 
+// teacher audio is alrdy downloaded so. it is kept outside the component,
+// so it still plays offline after leaving the board and coming back
+const audioPlayers = new Map();
+
 function CommunicationBoard(){
   const [sessionId, setSessionId] = useState(null);
   const sessionIdRef = useRef(null);
   const sessionPromiseRef = useRef(null);
-  const audioPlayersRef = useRef({});
   const [activeStudent] = useState(() => {
     return JSON.parse(localStorage.getItem('activeStudent') || 'null');
   });
@@ -81,7 +84,7 @@ function CommunicationBoard(){
         // Reuse the same request if Strict Mode runs the effect twice.
         if (!sessionPromiseRef.current) {
           sessionPromiseRef.current = fetch(
-            'http://localhost:5000/api/communication-board/sessions',
+            '/api/communication-board/sessions',
             {
               method: 'POST',
               headers: {
@@ -123,7 +126,7 @@ return () => {
   if (id) {
     if (navigator.onLine) {
       fetch(
-        `http://localhost:5000/api/communication-board/sessions/${id}/end`,
+        `/api/communication-board/sessions/${id}/end`,
         {
           method: 'PATCH',
           keepalive: true
@@ -176,7 +179,7 @@ return () => {
 
       try {
         const response = await fetch(
-          `http://localhost:5000/api/communication-board/favourites/${studentId}`
+          `/api/communication-board/favourites/${studentId}`
         );
 
         if (!response.ok) {
@@ -241,10 +244,17 @@ useEffect(() => {
   const fetchSymbols = async () => {
     const studentId = activeStudent?.student_id || '';
     const CACHE_KEY = `communicationSymbols-${studentId}`;
+    const cachedSymbols = localStorage.getItem(CACHE_KEY);
+
+    if (cachedSymbols) {
+      setSymbols(JSON.parse(cachedSymbols));
+      setLoading(false);
+    }
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/communication-board/symbols?student_id=${studentId}`
+        `/api/communication-board/symbols?student_id=${studentId}`,
+        { signal: AbortSignal.timeout(8000) }
       );
 
       if (!response.ok) {
@@ -263,29 +273,20 @@ useEffect(() => {
         audio: symbol.audio_path
       }));
 
-      // Save the latest symbols locally
-      localStorage.setItem(
-        CACHE_KEY,
-        JSON.stringify(formattedSymbols)
-      );
+      // only redraw the board if something has changed
+      const latestSymbols = JSON.stringify(formattedSymbols);
+      if (latestSymbols !== cachedSymbols) {
+        localStorage.setItem(CACHE_KEY, latestSymbols);
+        setSymbols(formattedSymbols);
+      }
 
-      setSymbols(formattedSymbols);
-      setError('');
-
-      console.log('Symbols loaded from database and cached.');
+      console.log('Symbols are up to date.');
 
     } catch (err) {
       console.error('Online fetch failed:', err);
 
-      // Try loading previously cached symbols
-      const cachedSymbols = localStorage.getItem(CACHE_KEY);
-
-      if (cachedSymbols) {
-        setSymbols(JSON.parse(cachedSymbols));
-        setError('');
-
-        console.log('Symbols loaded from local cache.');
-      } else {
+      // Saved symbols are already on screen, so only show an error without them
+      if (!cachedSymbols) {
         setError('Unable to load communication symbols.');
       }
 
@@ -299,35 +300,31 @@ useEffect(() => {
 
 // Download teacher audio early so it plays immediately when a picture is tapped
 useEffect(() => {
-  let cancelled = false;
-  const players = {};
-  audioPlayersRef.current = players;
-
   symbols.filter((symbol) => symbol.audio).forEach(async (symbol) => {
+    if (audioPlayers.has(symbol.audio)) return;
+
     try {
       const response = await fetch (symbol.audio);
       if (!response.ok) return;
 
       const blob = await response.blob();
-      if (!cancelled) players[symbol.id] = new Audio(URL.createObjectURL(blob));
+      audioPlayers.set(symbol.audio, new Audio(URL.createObjectURL(blob)));
     } catch {
       console.warn('Audio not available, using text-to-speech:', symbol.name);
     }
   });
-
-  return () => {
-    cancelled = true;
-    Object.values(players).forEach((player) => URL.revokeObjectURL(player.src));
-  };
 }, [symbols]);
 
 const speakText = (text) => {
+  window.speechSynthesis.cancel(); // stops the previous word so this one starts immediately
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 };
 
 // Play the teacher's audio, or read the name aloud if there is none
 const playSymbol = (symbol) => {
-  const player = audioPlayersRef.current[symbol.id];
+  if (activeStudent?.audio_enabled === 0) return; // sound is turned off for this student
+
+  const player = audioPlayers.get(symbol.audio);
   if (!player) return speakText(symbol.name);
 
   player.currentTime = 0;
@@ -392,7 +389,7 @@ const playSymbol = (symbol) => {
       }
 
       const response = await fetch(
-        `http://localhost:5000/api/communication-board/sessions/${activeSessionId}/selections`,
+        `/api/communication-board/sessions/${activeSessionId}/selections`,
         {
           method: 'POST',
           headers: {
@@ -498,8 +495,8 @@ const queueOfflineSelection = (symbol) => {
     try {
       const response = await fetch(
         shouldBeFavourite
-          ? 'http://localhost:5000/api/communication-board/favourites'
-          : `http://localhost:5000/api/communication-board/favourites/${studentId}/${id}`,
+          ? '/api/communication-board/favourites'
+          : `/api/communication-board/favourites/${studentId}/${id}`,
         {
           method: shouldBeFavourite ? 'PUT' : 'DELETE',
           headers: {
@@ -528,9 +525,13 @@ const queueOfflineSelection = (symbol) => {
     }
   };
 
-    const clearSentence = () => {
-      setSentence([]);
-    };
+  const clearSentence = () => {
+    setSentence([]);
+  };
+
+  const removeSymbol = (sentenceId) => {
+    setSentence((prev) => prev.filter((item) => item.sentenceId !== sentenceId));
+  };
 
   const handleDragEnd = (event) => {
     const { active, over } = event;
@@ -574,10 +575,17 @@ const queueOfflineSelection = (symbol) => {
       {/* Top Navigation Bar */}
       <header className="top-bar">
         <div className="top-bar-left">
-          <Link to="/" className="glass-pill nav-back-link">
-            <span className="nav-arrow">←</span>
-            <span>Back</span>
-          </Link>
+        <Link to="/" className="glass-pill nav-back-link">
+          <span className="nav-arrow">←</span>
+          <span>Back</span>
+        </Link>
+
+        <Link
+          to="/child/feelings-choices"
+          className="glass-pill nav-back-link"
+        >
+          😊 Feelings & Choices
+        </Link>
         </div>
 
         <div className="top-bar-right">
@@ -664,23 +672,11 @@ const queueOfflineSelection = (symbol) => {
                   strategy={horizontalListSortingStrategy}
                 >
                   {sentence.map((item) => (
-                    <div className="sentence-item" key={item.sentenceId}>
-                      {item.emoji ? (
-                        <span className="sentence-image">{item.emoji}</span>
-                      ) : (
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="sentence-image"
-                        />
-                      )}
-
-                      <span>{item.name}</span>
-
-                      <button onClick={() => removeSymbol(item.sentenceId)}>
-                        ×
-                      </button>
-                    </div>
+                    <SortableItem
+                      key={item.sentenceId}
+                      item={item}
+                      onRemove={removeSymbol}
+                    />
                   ))}
                 </SortableContext>
               </DndContext>

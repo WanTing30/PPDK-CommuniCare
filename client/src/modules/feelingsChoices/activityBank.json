@@ -1,0 +1,106 @@
+{
+  "symbols": {
+    "Happy": {"emoji":"😊","image":"/symbols/happy.png"},
+    "Sad": {"emoji":"😢","image":"/symbols/sad.png"},
+    "Angry": {"emoji":"😠","image":"/symbols/angry.png"},
+    "Scared": {"emoji":"😨","image":"/symbols/scared.png"},
+    "Excited": {"emoji":"🤩","image":"/symbols/excited.png"},
+    "Tired": {"emoji":"😴","image":"/symbols/get tired.png"},
+    "Water": {"emoji":"💧","image":"/symbols/water.png"},
+    "Milk": {"emoji":"🥛","image":"/symbols/glass of milk.png"},
+    "Apple": {"emoji":"🍎","image":"/symbols/apple.png"},
+    "Bread": {"emoji":"🍞","image":"/symbols/bread.png"},
+    "Draw": {"emoji":"🎨","image":"/symbols/draw.png"},
+    "Read": {"emoji":"📚","image":"/symbols/read.png"},
+    "Music": {"emoji":"🎵","image":"/symbols/music.png"},
+    "Play": {"emoji":"🧸","image":"/symbols/play.png"},
+    "Teacher": {"emoji":"🧑‍🏫","image":"/symbols/teacher.png"},
+    "Friend": {"emoji":"👫","image":"/symbols/boys.png"},
+    "Break": {"emoji":"🪑","image":"/symbols/break room.png"},
+    "Help": {"emoji":"🙋","image":"/symbols/help.png"}
+  },
+  "activities": {
+    "feelings": [
+      {
+        "code": "emotion-happy",
+        "name": "Identify Happy Face",
+        "question": "Which face looks Happy?",
+        "options": ["Happy", "Sad", "Angry", "Scared"],
+        "answer": "Happy"
+      },
+      {
+        "code": "emotion-sad",
+        "name": "Identify Sad Face",
+        "question": "Which face is sad?",
+        "options": ["Angry", "Scared", "Sad", "Happy"],
+        "answer": "Sad"
+      },
+      {
+        "code": "emotion-angry",
+        "name": "Identify Angry Face",
+        "question": "Which face is angry?",
+        "options": ["Sad", "Angry", "Happy", "Tired"],
+        "answer": "Angry"
+      },
+      {
+        "code": "emotion-scared",
+        "name": "Identify Scared Face",
+        "question": "Which face is scared?",
+        "options": ["Happy", "Excited", "Angry", "Scared"],
+        "answer": "Scared"
+      },
+      {
+        "code": "emotion-excited",
+        "name": "Identify Excited Face",
+        "question": "Which face is excited?",
+        "options": ["Excited", "Sad", "Tired", "Angry"],
+        "answer": "Excited"
+      },
+      {
+        "code": "emotion-tired",
+        "name": "Identify Tired Face",
+        "question": "Which face is tired?",
+        "options": ["Angry", "Tired", "Scared", "Sad"],
+        "answer": "Tired"
+      }
+    ],
+    "choices": [
+      {
+        "code": "choice-drink",
+        "name": "Choose a Drink",
+        "question": "What would you like to drink?",
+        "options": ["Water", "Milk"]
+      },
+      {
+        "code": "choice-food",
+        "name": "Choose Food",
+        "question": "What would you like to eat?",
+        "options": ["Apple", "Bread"]
+      },
+      {
+        "code": "choice-activity",
+        "name": "Choose an Activity",
+        "question": "What would you like to do?",
+        "options": ["Draw", "Read"]
+      },
+      {
+        "code": "choice-leisure",
+        "name": "Choose Leisure Activity",
+        "question": "What would you like to do for fun?",
+        "options": ["Music", "Play"]
+      },
+      {
+        "code": "choice-person",
+        "name": "Choose a Person",
+        "question": "Who would you like to talk to?",
+        "options": ["Teacher", "Friend"]
+      },
+      {
+        "code": "choice-need",
+        "name": "Choose a Need",
+        "question": "What do you need now?",
+        "options": ["Break", "Help"]
+      }
+    ]
+  }
+}

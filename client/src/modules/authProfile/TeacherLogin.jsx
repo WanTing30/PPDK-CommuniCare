@@ -21,7 +21,7 @@ export default function TeacherLogin() {
 
     try {
       if (isRegister) {
-        await axios.post('http://localhost:5000/api/auth-profile/register', {
+        await axios.post('/api/auth-profile/register', {
           name,
           email,
           password,
@@ -30,7 +30,7 @@ export default function TeacherLogin() {
         setIsRegister(false);
         setPassword('');
       } else {
-        const res = await axios.post('http://localhost:5000/api/auth-profile/login', {
+        const res = await axios.post('/api/auth-profile/login', {
           email,
           password,
         });

@@ -6,11 +6,17 @@ import ProtectedRoute from './modules/authProfile/ProtectedRoute';
 import CommunicationBoard from './modules/communicationBoard/CommunicationBoard';
 import SyncManager from './SyncManager';
 import MediaLibrary from './modules/mediaLibrary/MediaLibrary';
+import FeelingsChoices from './modules/feelingsChoices/FeelingsChoices';
+import FeelingsChoicesSync from './modules/feelingsChoices/FeelingsChoicesSync';
+import TeacherDashboard from './modules/progressMonitoring/TeacherDashboard';
+import StudentProgress from './modules/progressMonitoring/StudentProgress';
 
 export default function App() {
   return (
     <BrowserRouter>
+
       <SyncManager />
+      <FeelingsChoicesSync />
 
       <Routes>
         <Route path="/" element={<ProfileSelect />} />
@@ -33,6 +39,28 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ManageProfiles />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/child/feelings-choices"
+          element={<FeelingsChoices />}
+        />
+
+        <Route
+          path="/teacher/progress"
+          element={
+            <ProtectedRoute>
+              <TeacherDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/teacher/progress/:studentId"
+          element={
+            <ProtectedRoute>
+              <StudentProgress />
             </ProtectedRoute>
           }
         />
