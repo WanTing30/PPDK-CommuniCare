@@ -60,10 +60,13 @@ export default function MediaLibrary() {
     loadLibrary();
   }, []);
 
-  // success messages disappear by themselves, errors stay until closed
+  // start the fade out; message is removed when the animation ends
+  const closeNotice = () => setNotice((current) => current && {...current, closing: true });
+
+  // success messages fade out by themselves, errors stay until it is closed by user
   useEffect(() => {
-    if (!notice || notice.isError) return undefined;
-    const timer = setTimeout(() => setNotice(null), 4000);
+    if (!notice || notice.isError || notice.closing) return undefined;
+    const timer = setTimeout(closeNotice, 4000);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -264,9 +267,13 @@ export default function MediaLibrary() {
           </div>
         )}
         {notice && (
-          <div className={`ml-notice ${notice.isError ? 'ml-notice-error' : ''}`} role="status">
+          <div
+            className={`ml-notice ${notice.isError ? 'ml-notice-error' : ''} ${notice.closing ? 'ml-notice-closing' : ''}`}
+            role="status"
+            onAnimationEnd={() => setNotice(null)}
+          >
             <span>{notice.text}</span>
-            <button className="ml-btn ml-btn-light" onClick={() => setNotice(null)}>Close</button>
+            <button className="ml-btn ml-btn-light" onClick={closeNotice}>Close</button>
           </div>
         )}
 
