@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from './mediaApi';
 import SymbolModal from './SymbolModal';
 import CategoryModal from './CategoryModal';
+import AddToCategoryModal from './AddToCategoryModal';
 import PersonaliseModal from './PersonaliseModal';
 import ReplaceAudioModal from './ReplaceAudioModal';
 import './MediaLibrary.css';
@@ -333,6 +334,7 @@ export default function MediaLibrary() {
                 <div className="ml-header-actions">
                   {activeCategory && (
                     <>
+                      <button className="ml-btn ml-btn-light" onClick={() => setModal({ type: 'addToCategory', item: activeCategory })}>Add existing symbols</button>
                       <button className="ml-btn ml-btn-light" onClick={() => setModal({ type: 'category', item: activeCategory })}>Rename category</button>
                       <button
                         className="ml-btn ml-btn-light"
@@ -371,6 +373,7 @@ export default function MediaLibrary() {
 
       {modal?.type === 'symbol' && <SymbolModal symbol={modal.item} categories={categories} {...modalProps} />}
       {modal?.type === 'category' && <CategoryModal category={modal.item} {...modalProps} />}
+      {modal?.type === 'addToCategory' && <AddToCategoryModal category={modal.item} symbols={symbols} {...modalProps} />}
       {modal?.type === 'audio' && <ReplaceAudioModal audioFile={modal.item} {...modalProps} />}
       {modal?.type === 'personalise' && (
         <PersonaliseModal student={student} symbol={modal.item} current={getPersonalised(modal.item.id)} {...modalProps} />

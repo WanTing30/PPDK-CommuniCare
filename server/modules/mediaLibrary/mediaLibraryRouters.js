@@ -8,6 +8,7 @@ const {
     removeFile,
     removeRequestFiles
 } = require ('./mediaStorage');
+const req = require('express/lib/request');
 
 const router = express.Router();
 
@@ -203,6 +204,29 @@ router.delete('/categories/:id', handle(async (req, res) => {
     await db.sql`DELETE FROM symbol_category WHERE category_id = ${categoryId}`;
 
     res.json({ message: 'Category deleted successfully' });
+}));
+
+//move existing symbols into a category
+router.put('/categories/:id/symbols', handle(async (req, res) => {
+    const categoryId = readId(req.params.id, 'category');
+    await findCategory(categoryId);
+
+    const ids = req.body?.symbol_ids;
+    if (!Array.isArray(ids) || ids.length === 0) {
+        throw new RequestError(400, 'Please choose at least one symbol');
+    }
+
+    // check every ID before changing anything
+    const symbolIds = ids.map((id) => readId(id, 'symbol'));
+
+    for (const symbolId of symbolIds) {
+        await db.sql`
+            UPDATE picture_symbol SET category_id = ${categoryId}
+            WHERE symbol_id = ${symbolId}
+        `;
+    }
+
+    res.json({ message: `${symbolIds.length} symbol(s) moved successfully` });
 }));
 
 //5. get all picture symbols
