@@ -231,7 +231,7 @@ describe('Performance', () => {
     };
 
     const without = await measure();
-    assert.equal((await setup(db, false)).length, 3);
+    assert.equal((await setup(db, false)).length, 5);
     await setup(db, true);
     assert.equal((await setup(db, false)).length, 0);
     const withIndexes = await measure();

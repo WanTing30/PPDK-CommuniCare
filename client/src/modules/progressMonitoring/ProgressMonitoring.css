@@ -89,6 +89,21 @@
   font-size: 22px; line-height: 34px; text-align: center;
 }
 
+.pm-note-form { display: grid; gap: 10px; margin: 14px 0; }
+.pm-note-form textarea {
+  display: block; width: 100%; padding: 12px 14px; resize: vertical;
+  border: 1.5px solid #cbd5e1; border-radius: 12px; background: #fff; color: inherit;
+  font: inherit; line-height: 1.5;
+}
+.pm-note-form textarea:focus-visible { outline: 3px solid #0f766e; outline-offset: 1px; }
+.pm-notes { margin: 0; padding: 0; list-style: none; }
+.pm-notes li {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: #f0fdfa;
+}
+.pm-notes small { color: #475569; font-size: 13px; }
+.pm-notes p { margin: 4px 0 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .pm-scroll { overflow-x: auto; }
 .pm-table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 .pm-table th { padding: 8px 12px 8px 0; color: #64748b; font-size: 13px; white-space: nowrap; }
