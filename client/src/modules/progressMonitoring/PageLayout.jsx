@@ -56,7 +56,6 @@ export default function PageLayout({ title, subtitle, back, days, onDaysChange, 
             {!state.error && 'Loading progress…'}
             {state.error === 'offline' &&
               'Cannot reach the server, and this page has no saved copy yet. Trying again automatically.'}
-            {state.error === 'denied' && 'Access denied. This student is not in your class.'}
             {state.error === 'missing' && 'Student not found.'}
           </section>
         )}

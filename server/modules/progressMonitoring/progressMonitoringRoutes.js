@@ -7,10 +7,9 @@ const { getTotals, writeSummary, buildPdf } = require('./progressReport');
 const router = express.Router();
 
 class RequestError extends Error {
-  constructor(status, message, code) {
+  constructor(status, message) {
     super(message);
     this.status = status;
-    this.code = code;
   }
 }
 
@@ -20,7 +19,7 @@ const handle = (action) => async (req, res) => {
     await action(req, res);
   } catch (error) {
     if (error instanceof RequestError) {
-      return res.status(error.status).json({ message: error.message, code: error.code });
+      return res.status(error.status).json({ message: error.message });
     }
     console.error('Progress monitoring error:', error.message);
     res.status(503).json({ message: 'Progress data is unavailable. Please try again later.' });
@@ -39,34 +38,26 @@ function requireRange(query) {
   return range;
 }
 
-function checkOwner(record, req, label) {
-  if (!record) throw new RequestError(404, `${label} not found`);
-  if (record.teacher_id !== req.teacher.teacher_id) {
-    throw new RequestError(403, 'This student is not in your class.', 'NOT_YOUR_STUDENT');
-  }
-}
-
-async function requireOwnStudent(req) {
+async function requireStudent(req) {
   const student = await service.findStudent(readId(req.params.id));
-  checkOwner(student, req, 'Student');
-
-  const { teacher_id, ...details } = student;
-  return details;
+  if (!student) throw new RequestError(404, 'Student not found');
+  return student;
 }
 
-// Security: every route below needs a valid teacher login
+// Security: every route below needs a valid teacher login.
+// Teachers share the centre's students, so any teacher can open any student.
 router.use(verifyTeacherToken);
 
-// 1. All students of the logged-in teacher
+// 1. All students of the centre
 router.get('/overview', handle(async (req, res) => {
   const range = requireRange(req.query);
-  res.json({ range, students: await service.getOverview(req.teacher.teacher_id, range) });
+  res.json({ range, students: await service.getOverview(range) });
 }));
 
 // 2. All progress metrics of one student
 router.get('/students/:id/summary', handle(async (req, res) => {
   const range = requireRange(req.query);
-  const student = await requireOwnStudent(req);
+  const student = await requireStudent(req);
   res.json(await service.getStudentSummary(student, range));
 }));
 
@@ -80,14 +71,14 @@ router.get('/students/:id/history', handle(async (req, res) => {
   const page = readId(req.query.page || 1);
   const limit = Math.min(readId(req.query.limit || 15), 100);
 
-  const student = await requireOwnStudent(req);
+  const student = await requireStudent(req);
   res.json(await service.getHistory(student.student_id, range, { type, page, limit }));
 }));
 
 // 4. Create a progress report. The numbers are saved, so it never changes later.
 router.post('/students/:id/reports', handle(async (req, res) => {
   const range = requireRange(req.body);
-  const student = await requireOwnStudent(req);
+  const student = await requireStudent(req);
   const { metrics } = await service.getStudentSummary(student, range);
 
   const reportId = await service.saveReport({
@@ -109,7 +100,7 @@ router.post('/students/:id/reports', handle(async (req, res) => {
 // 5. Download a progress report as PDF
 router.get('/reports/:id/pdf', handle(async (req, res) => {
   const report = await service.findReport(readId(req.params.id));
-  checkOwner(report, req, 'Report');
+  if (!report) throw new RequestError(404, 'Report not found');
 
   const pdf = await buildPdf(JSON.parse(report.summary));
   res
