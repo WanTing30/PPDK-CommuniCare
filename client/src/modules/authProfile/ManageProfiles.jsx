@@ -174,6 +174,25 @@ export default function ManageProfiles() {
     navigate('/teacher/login');
   };
 
+  const getLevelBadgeStyle = (level) => {
+  if (level === 'Intermediate') {
+    return {
+      ...styles.levelBadge,
+      backgroundColor: '#eff6ff',
+      color: '#1d4ed8',
+      border: '1px solid #bfdbfe'
+    };
+  }
+  if (level === 'Advanced') {
+    return {
+      ...styles.levelBadge,
+      backgroundColor: '#f5f3ff',
+      color: '#6d28d9',
+      border: '1px solid #ddd6fe'
+    };
+  }
+  return styles.levelBadge; // Beginner = soft teal
+  };
   return (
     <div style={styles.pageWrapper}>
       <style>{`
@@ -197,11 +216,16 @@ export default function ManageProfiles() {
           box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
         }
         .dash-btn {
-          transition: all 0.2s ease;
+          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                      box-shadow 0.2s ease,
+                      filter 0.2s ease;
         }
         .dash-btn:hover:not(:disabled) {
-          transform: translateY(-1px);
+          transform: translateY(-1.5px);
           filter: brightness(1.04);
+        }
+        .dash-btn:active:not(:disabled) {
+          transform: scale(0.97);
         }
         .student-row {
           transition: background-color 0.18s ease;
@@ -429,8 +453,7 @@ export default function ManageProfiles() {
                       <td style={styles.tdName}>{s.name}</td>
                       <td style={styles.td}>{s.age}</td>
                       <td style={styles.td}>
-                        <span style={styles.levelBadge}>{s.communication_level}</span>
-                      </td>
+                          <span style={getLevelBadgeStyle(s.communication_level)}>{s.communication_level}</span>                      </td>
                       <td style={styles.td}>{s.symbol_size}</td>
                       <td style={styles.td}>English</td>
                       <td style={styles.td}>
@@ -473,38 +496,38 @@ export default function ManageProfiles() {
 }
 
 const styles = {
-  pageWrapper: {
+    pageWrapper: {
     position: 'relative',
     minHeight: '100vh',
     width: '100%',
     boxSizing: 'border-box',
     padding: '32px 24px 48px 24px',
     overflowX: 'hidden',
-    background: 'linear-gradient(135deg, #fdfbf7 0%, #f7efe2 50%, #f1e6d6 100%)',
-    fontFamily: "'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif"
+    background: 'linear-gradient(135deg, #f3f7f6 0%, #f8f5f0 50%, #eef4fa 100%)',
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif"
   },
   orbTopLeft: {
     position: 'fixed',
-    top: '-80px',
-    left: '-70px',
-    width: '360px',
-    height: '360px',
+    top: '-12%',
+    left: '-8%',
+    width: '520px',
+    height: '520px',
     borderRadius: '50%',
-    background:
-      'radial-gradient(circle, rgba(245, 215, 175, 0.45) 0%, rgba(245, 215, 175, 0) 70%)',
-    animation: 'floatGentle 10s ease-in-out infinite',
+    background: 'radial-gradient(circle, rgba(94, 234, 212, 0.30) 0%, rgba(94, 234, 212, 0) 70%)',
+    filter: 'blur(32px)',
+    animation: 'floatGentle 14s ease-in-out infinite',
     pointerEvents: 'none'
   },
   orbBottomRight: {
     position: 'fixed',
-    bottom: '-90px',
-    right: '-80px',
-    width: '400px',
-    height: '400px',
+    bottom: '-14%',
+    right: '-6%',
+    width: '540px',
+    height: '540px',
     borderRadius: '50%',
-    background:
-      'radial-gradient(circle, rgba(232, 198, 160, 0.38) 0%, rgba(232, 198, 160, 0) 70%)',
-    animation: 'floatGentle 12s ease-in-out infinite reverse',
+    background: 'radial-gradient(circle, rgba(253, 186, 116, 0.28) 0%, rgba(253, 186, 116, 0) 70%)',
+    filter: 'blur(32px)',
+    animation: 'floatGentle 16s ease-in-out infinite reverse',
     pointerEvents: 'none'
   },
   container: {
@@ -529,7 +552,7 @@ const styles = {
     backdropFilter: 'blur(12px)',
     WebkitBackdropFilter: 'blur(12px)',
     border: '1px solid rgba(255, 255, 255, 0.95)',
-    boxShadow: '0 12px 30px rgba(120, 95, 65, 0.08)'
+    boxShadow: '0 14px 34px rgba(15, 23, 42, 0.08)'
   },
   badge: {
     display: 'inline-block',
@@ -562,14 +585,17 @@ const styles = {
     alignItems: 'center',
     gap: '10px'
   },
-  progressBtn: {
+    progressBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
     padding: '10px 16px',
-    borderRadius: '10px',
-    border: '1.5px solid #99f6e4',
-    backgroundColor: '#f0fdfa',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(20, 184, 166, 0.42)',
+    background: 'linear-gradient(135deg, rgba(240, 253, 250, 0.85), rgba(204, 251, 241, 0.45))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(15, 118, 110, 0.10)',
     color: '#0f766e',
     fontSize: '13.5px',
     fontWeight: '600',
@@ -580,24 +606,29 @@ const styles = {
     alignItems: 'center',
     gap: '6px',
     padding: '10px 16px',
-    borderRadius: '10px',
-    border: '1.5px solid #cbd5e1',
-    backgroundColor: '#faf8f5',
-    color: '#334155',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(59, 130, 246, 0.45)',
+    background: 'linear-gradient(135deg, rgba(239, 246, 255, 0.88), rgba(219, 234, 254, 0.50))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(37, 99, 235, 0.12)',
+    color: '#1d4ed8',
     fontSize: '13.5px',
     fontWeight: '600',
     cursor: 'pointer'
   },
   logoutBtn: {
     padding: '10px 18px',
-    borderRadius: '10px',
-    border: 'none',
-    backgroundColor: '#ef4444',
-    color: '#ffffff',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(239, 68, 68, 0.45)',
+    background: 'linear-gradient(135deg, rgba(254, 242, 242, 0.90), rgba(254, 202, 202, 0.52))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(239, 68, 68, 0.14)',
+    color: '#dc2626',
     fontSize: '13.5px',
-    fontWeight: '600',
-    cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(239, 68, 68, 0.22)'
+    fontWeight: '700',
+    cursor: 'pointer'
   },
   sectionCard: {
     padding: '24px 28px',
@@ -697,37 +728,40 @@ const styles = {
     display: 'flex',
     gap: '10px'
   },
-  addBtn: {
-    padding: '10px 20px',
-    borderRadius: '10px',
-    border: 'none',
-    background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)',
-    color: '#ffffff',
+    addBtn: {
+    padding: '10px 22px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(16, 185, 129, 0.52)',
+    background: 'linear-gradient(135deg, rgba(209, 250, 229, 0.95), rgba(110, 231, 183, 0.58))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    color: '#065f46',
     fontSize: '14px',
-    fontWeight: '600',
+    fontWeight: '700',
     cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(15, 118, 110, 0.22)'
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 16px rgba(16, 185, 129, 0.18)'
   },
   updateBtn: {
-    padding: '10px 20px',
-    borderRadius: '10px',
-    border: 'none',
-    backgroundColor: '#0284c7',
+    padding: '10px 22px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(37, 99, 235, 0.35)',
+    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.92), rgba(29, 78, 216, 0.96))',
     color: '#ffffff',
     fontSize: '14px',
     fontWeight: '600',
     cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(2, 132, 199, 0.22)'
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 6px 16px rgba(37, 99, 235, 0.24)'
   },
   cancelBtn: {
-    padding: '10px 16px',
-    borderRadius: '10px',
-    border: '1px solid #cbd5e1',
-    backgroundColor: '#f8fafc',
+    padding: '10px 18px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(148, 163, 184, 0.45)',
+    background: 'rgba(248, 250, 252, 0.85)',
     color: '#475569',
     fontSize: '14px',
     fontWeight: '600',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85)'
   },
   tableCard: {
     borderRadius: '20px',
@@ -807,24 +841,30 @@ const styles = {
     justifyContent: 'flex-end',
     gap: '8px'
   },
-  editBtn: {
-    padding: '6px 13px',
-    borderRadius: '8px',
-    border: 'none',
-    backgroundColor: '#f59e0b',
-    color: '#ffffff',
+    editBtn: {
+    padding: '6px 15px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(245, 158, 11, 0.48)',
+    background: 'linear-gradient(135deg, rgba(255, 251, 235, 0.90), rgba(253, 230, 138, 0.52))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(245, 158, 11, 0.14)',
+    color: '#b45309',
     fontSize: '13px',
-    fontWeight: '600',
+    fontWeight: '700',
     cursor: 'pointer'
   },
   deleteBtn: {
-    padding: '6px 13px',
-    borderRadius: '8px',
-    border: 'none',
-    backgroundColor: '#ef4444',
-    color: '#ffffff',
+    padding: '6px 15px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(239, 68, 68, 0.45)',
+    background: 'linear-gradient(135deg, rgba(254, 242, 242, 0.90), rgba(254, 202, 202, 0.52))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(239, 68, 68, 0.14)',
+    color: '#dc2626',
     fontSize: '13px',
-    fontWeight: '600',
+    fontWeight: '700',
     cursor: 'pointer'
   },
   emptyRow: {

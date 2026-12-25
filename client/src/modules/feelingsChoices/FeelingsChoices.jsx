@@ -215,20 +215,21 @@ export default function FeelingsChoices() {
   return (
     <div className="fc-page">
 
-      <header className="fc-header">
-        <span className="fc-brand">
-          PPDK CommuniCare
-        </span>
+    <header className="fc-header">
+    <button
+      className="fc-back-btn"
+      onClick={() => navigate(
+        student ? '/child/board' : '/'
+      )}
+    >
+      <span className="fc-back-arrow">←</span>
+      <span>Back</span>
+    </button>
 
-        <button
-          className="fc-button"
-          onClick={() => navigate(
-            student ? '/child/board' : '/'
-          )}
-        >
-          Back
-        </button>
-      </header>
+    <span className="fc-brand">
+      PPDK CommuniCare
+    </span>
+    </header>
 
       {/* Activity menu */}
       {!mode ? (
@@ -243,21 +244,23 @@ export default function FeelingsChoices() {
 
           <div className="fc-grid">
 
-            <button
-              className="fc-card fc-feelings"
-              onClick={() => startActivity('feelings')}
-            >
-              <span className="fc-emoji">😊</span>
-              <strong>Learn Feelings</strong>
-            </button>
+          <button
+          className="fc-card fc-menu-card fc-feelings"
+          onClick={() => startActivity('feelings')}
+          >
+          <span className="fc-icon-circle fc-icon-feelings">😊</span>
+          <strong>Learn Feelings</strong>
+          <span className="fc-card-sub">Recognise emotions</span>
+          </button>
 
-            <button
-              className="fc-card fc-choices"
-              onClick={() => startActivity('choices')}
-            >
-              <span className="fc-emoji">🌈</span>
-              <strong>Make a Choice</strong>
-            </button>
+          <button
+          className="fc-card fc-menu-card fc-choices"
+          onClick={() => startActivity('choices')}
+          >
+          <span className="fc-icon-circle fc-icon-choices">🌈</span>
+          <strong>Make a Choice</strong>
+          <span className="fc-card-sub">Express preferences</span>
+          </button>
 
           </div>
 
@@ -302,17 +305,17 @@ export default function FeelingsChoices() {
         /* Activity question screen */
         <main className="fc-content">
 
-          <p>
+          <span className="fc-progress-pill">
             Question {index + 1} of {activities[mode].length}
-          </p>
+          </span>
 
           <h1>{question.question}</h1>
 
           <button
-            className="fc-button"
+            className="fc-button fc-button-listen"
             onClick={() => speak(question.question)}
           >
-            🔊 Listen
+            Listen
           </button>
 
           {/* Answer options */}
@@ -371,7 +374,7 @@ export default function FeelingsChoices() {
           <div className="fc-actions">
 
             <button
-              className="fc-button"
+              className="fc-button fc-button-secondary"
               onClick={goHome}
             >
               Activity menu
