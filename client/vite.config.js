@@ -5,7 +5,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   server: {
-    proxy: { '/uploads': 'http://localhost:5000' }
+    host: true, // lets tablet on the same wi-fi open the app
+    proxy: {
+      '/api': 'http://localhost:5000',
+      '/uploads': 'http://localhost:5000'
+    }
   },
 
   plugins: [
