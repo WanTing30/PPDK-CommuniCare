@@ -582,9 +582,10 @@ const queueOfflineSelection = (symbol) => {
 
         <Link
           to="/child/feelings-choices"
-          className="glass-pill nav-back-link"
+          className="glass-pill nav-activity-link"
         >
-          😊 Feelings & Choices
+          <span>Feelings &amp; Choices</span>
+          <span className="nav-arrow-right">→</span>
         </Link>
         </div>
 
@@ -690,7 +691,7 @@ const queueOfflineSelection = (symbol) => {
 
   {/* LEFT: Category Sidebar */}
   <div className="category-sidebar">
-    <h2>Categories 🌈</h2>
+    <h2>Categories</h2>
 
     <div className="categories">
       {categories.map((category) => (
@@ -709,7 +710,7 @@ const queueOfflineSelection = (symbol) => {
 
   {/* RIGHT: Symbol Display */}
   <div className="symbol-panel">
-    <h2>Choose a Picture ✨</h2>
+    <h2>Choose a Picture</h2>
 
     {/* ONLY THIS AREA WILL SCROLL */}
     <div className="symbol-scroll-area">

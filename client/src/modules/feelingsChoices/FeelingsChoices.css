@@ -2,11 +2,9 @@
   min-height: 100vh;
   padding: 24px;
   box-sizing: border-box;
-  background: linear-gradient(
-    135deg, #edf7f3, #faf5ed, #edf4fb
-  );
-  font-family: "Segoe UI", sans-serif;
-  color: #1d3433;
+  background: linear-gradient(135deg, #f3f7f6 0%, #f8f5f0 50%, #eef4fa 100%);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
+  color: #1d1d1f;
 }
 
 .fc-header {
@@ -21,9 +19,11 @@
 .fc-brand {
   font-weight: 600;
   color: #0f766e;
-  background: white;
-  padding: 10px 18px;
-  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  padding: 8px 16px;
+  border-radius: 999px;
 }
 
 .fc-content {
