@@ -1,3 +1,4 @@
+
 const { TIME_ZONE_OFFSET } = require('../dateRange');
 
 module.exports = {
@@ -7,42 +8,93 @@ module.exports = {
   kind: 'stats',
 
   async compute(db, { studentId, from, to }) {
-    const [row] = await db.sql`
-      SELECT
+    const result = await db.execute({
+      sql: `SELECT
+
         (SELECT COUNT(*)
           FROM communication_session
-          WHERE student_id = ${studentId}
-            AND date(start_time, ${TIME_ZONE_OFFSET}) BETWEEN ${from} AND ${to}
+          WHERE student_id = ?
+            AND date(start_time, ?) BETWEEN ? AND ?
         ) AS sessions,
 
         (SELECT COUNT(*) FROM (
-          SELECT date(start_time, ${TIME_ZONE_OFFSET}) AS day
-            FROM communication_session WHERE student_id = ${studentId}
+          SELECT date(start_time, ?) AS day
+            FROM communication_session
+            WHERE student_id = ?
+
           UNION
-          SELECT date(attempted_at, ${TIME_ZONE_OFFSET})
-            FROM activity_attempt WHERE student_id = ${studentId}
-          ) WHERE day BETWEEN ${from} AND ${to}
+
+          SELECT date(attempted_at, ?)
+            FROM activity_attempt
+            WHERE student_id = ?
+        ) WHERE day BETWEEN ? AND ?
         ) AS active_days,
 
-        (SELECT ROUND(AVG((julianday(end_time) - julianday(start_time)) * 1440), 1)
+        (SELECT ROUND(
+          AVG((julianday(end_time) - julianday(start_time)) * 1440),
+          1
+        )
           FROM communication_session
-          WHERE student_id = ${studentId}
+          WHERE student_id = ?
             AND end_time IS NOT NULL
-            AND date(start_time, ${TIME_ZONE_OFFSET}) BETWEEN ${from} AND ${to}
+            AND date(start_time, ?) BETWEEN ? AND ?
         ) AS average_minutes,
 
         (SELECT COUNT(*)
           FROM symbol_selection ss
-          JOIN communication_session cs ON cs.session_id = ss.session_id
-          WHERE cs.student_id = ${studentId}
-            AND date(ss.selected_at, ${TIME_ZONE_OFFSET}) BETWEEN ${from} AND ${to}
-        ) AS selections
-    `;
+          JOIN communication_session cs
+            ON cs.session_id = ss.session_id
+          WHERE cs.student_id = ?
+            AND date(ss.selected_at, ?) BETWEEN ? AND ?
+        ) AS selections`,
+
+      args: [
+        // Sessions
+        studentId,
+        TIME_ZONE_OFFSET,
+        from,
+        to,
+
+        // Active days
+        TIME_ZONE_OFFSET,
+        studentId,
+        TIME_ZONE_OFFSET,
+        studentId,
+        from,
+        to,
+
+        // Average session duration
+        studentId,
+        TIME_ZONE_OFFSET,
+        from,
+        to,
+
+        // Symbol selections
+        studentId,
+        TIME_ZONE_OFFSET,
+        from,
+        to
+      ]
+    });
+
+    const row = result.rows[0];
 
     return [
-      { id: 'activeDays', label: 'Active days', value: row.active_days },
-      { id: 'sessions', label: 'Board sessions', value: row.sessions },
-      { id: 'selections', label: 'Symbols selected', value: row.selections },
+      {
+        id: 'activeDays',
+        label: 'Active days',
+        value: row.active_days
+      },
+      {
+        id: 'sessions',
+        label: 'Board sessions',
+        value: row.sessions
+      },
+      {
+        id: 'selections',
+        label: 'Symbols selected',
+        value: row.selections
+      },
       {
         id: 'averageMinutes',
         label: 'Average session',

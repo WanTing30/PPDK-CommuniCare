@@ -1,13 +1,17 @@
+
 const db = require('./database');
 
 async function fixSymbols() {
     try {
-        await db.sql`
-            UPDATE picture_symbol
-            SET image_path = '/symbols/dontwant.jpeg',
-                emoji = NULL
-            WHERE symbol_name = 'Don''t want'
-        `;
+        await db.execute({
+            sql: `
+                UPDATE picture_symbol
+                SET image_path = ?,
+                    emoji = NULL
+                WHERE symbol_name = ?
+            `,
+            args: ['/symbols/dontwant.jpeg', "Don't want"]
+        });
 
         console.log('Symbol records corrected!');
 
