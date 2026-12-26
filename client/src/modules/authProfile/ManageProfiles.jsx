@@ -1,18 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+
+const EMPTY_FORM = {
+  name: '',
+  age: '',
+  communication_level: 'Beginner',
+  symbol_size: 'Large',
+  preferred_language: 'English'
+};
 
 export default function ManageProfiles() {
   const [students, setStudents] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    name: '',
-    age: '',
-    communication_level: 'Beginner',
-    symbol_size: 'Large',
-    preferred_language: 'English'
-  });
+  const [form, setForm] = useState(EMPTY_FORM); // add student card
+  const [editForm, setEditForm] = useState(EMPTY_FORM); // edit pop-up
+  const editDialog = useRef(null);
 
   const navigate = useNavigate();
   const token = localStorage.getItem('teacherToken');
@@ -59,20 +63,16 @@ export default function ManageProfiles() {
     fetchStudents();
   }, []);
 
-  const resetForm = () => {
-    setEditingId(null);
-    setForm({
-      name: '',
-      age: '',
-      communication_level: 'Beginner',
-      symbol_size: 'Large',
-      preferred_language: 'English'
-    });
-  };
+  useEffect(() => {
+    if (editingId) editDialog.current?.showModal();
+  }, [editingId]);
+
+  const closeEdit = () => setEditingId(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const cleanName = form.name.trim();
+    const values = editingId ? editForm : form;
+    const cleanName = values.name.trim();
     if (!cleanName) {
       alert('Student name cannot be empty.');
       return;
@@ -81,7 +81,7 @@ export default function ManageProfiles() {
     setSubmitting(true);
     try {
       const payload = {
-        ...form,
+        ...values,
         name: cleanName,
         preferred_language: 'English'
       };
@@ -115,7 +115,8 @@ export default function ManageProfiles() {
           authHeaders
         );
       }
-      resetForm();
+      if (editingId) closeEdit();
+      else setForm(EMPTY_FORM);
       fetchStudents();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -128,7 +129,7 @@ export default function ManageProfiles() {
 
   const handleEditClick = (student) => {
     setEditingId(student.student_id);
-    setForm({
+    setEditForm({
       name: student.name,
       age: student.age || '',
       communication_level: student.communication_level || 'Beginner',
@@ -153,7 +154,6 @@ export default function ManageProfiles() {
       } catch {
         // ignore storage parse error
       }
-      if (editingId === id) resetForm();
       fetchStudents();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -189,6 +189,85 @@ export default function ManageProfiles() {
   }
   return styles.levelBadge; // Beginner = soft teal
   };
+
+  // Same fields for the add card and the edit pop-up
+  const renderFields = (values, setValues) => (
+    <>
+      <div style={styles.fieldGroup}>
+        <label style={styles.label}>Student Name</label>
+        <input
+          placeholder="e.g. Aiman"
+          value={values.name}
+          onChange={(e) => setValues({ ...values, name: e.target.value })}
+          required
+          className="dash-input"
+          style={styles.input}
+        />
+      </div>
+
+      <div style={styles.fieldGroupSmall}>
+        <label style={styles.label}>Age</label>
+        <input
+          type="number"
+          min="1"
+          max="30"
+          placeholder="Age"
+          value={values.age}
+          onChange={(e) => setValues({ ...values, age: e.target.value })}
+          required
+          className="dash-input"
+          style={styles.input}
+        />
+      </div>
+
+      <div style={styles.fieldGroup}>
+        <label style={styles.label}>Communication Level</label>
+        <select
+          value={values.communication_level}
+          onChange={(e) =>
+            setValues({ ...values, communication_level: e.target.value })
+          }
+          className="dash-input"
+          style={styles.select}
+        >
+          <option>Beginner</option>
+          <option>Intermediate</option>
+          <option>Advanced</option>
+        </select>
+      </div>
+
+      <div style={styles.fieldGroup}>
+        <label style={styles.label}>Symbol Size</label>
+        <select
+          value={values.symbol_size}
+          onChange={(e) => setValues({ ...values, symbol_size: e.target.value })}
+          className="dash-input"
+          style={styles.select}
+        >
+          <option>Small</option>
+          <option>Medium</option>
+          <option>Large</option>
+        </select>
+      </div>
+
+      <div style={styles.fieldGroup}>
+        <label style={styles.label}>Language</label>
+        <input
+          type="text"
+          value="English"
+          readOnly
+          disabled
+          style={{
+            ...styles.input,
+            backgroundColor: '#f1f5f9',
+            color: '#64748b',
+            cursor: 'not-allowed'
+          }}
+        />
+      </div>
+    </>
+  );
+
   return (
     <div style={styles.pageWrapper}>
       <style>{`
@@ -205,6 +284,9 @@ export default function ManageProfiles() {
         @keyframes fadeUp {
           from { opacity: 0; transform: translateY(12px); }
           to { opacity: 1; transform: translateY(0); }
+        }
+        .edit-dialog::backdrop {
+          background: rgba(15, 23, 42, 0.45);
         }
         .dash-input:focus {
           border-color: #0f766e !important;
@@ -280,11 +362,11 @@ export default function ManageProfiles() {
           </div>
         </div>
 
-        {/* Add / Edit Student Card */}
+        {/* Add Student Card */}
         <div style={styles.sectionCard}>
           <div style={styles.sectionHeader}>
             <h3 style={styles.sectionTitle}>
-              {editingId ? 'Edit Student Profile' : 'Add New Student Profile'}
+              Add New Student Profile
             </h3>
             <span style={styles.sectionHint}>
               Configure communication level and symbol size
@@ -292,110 +374,70 @@ export default function ManageProfiles() {
           </div>
 
           <form onSubmit={handleSubmit} style={styles.formGrid}>
-            <div style={styles.fieldGroup}>
-              <label style={styles.label}>Student Name</label>
-              <input
-                placeholder="e.g. Aiman"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                required
-                className="dash-input"
-                style={styles.input}
-              />
-            </div>
-
-            <div style={styles.fieldGroupSmall}>
-              <label style={styles.label}>Age</label>
-              <input
-                type="number"
-                min="1"
-                max="30"
-                placeholder="Age"
-                value={form.age}
-                onChange={(e) => setForm({ ...form, age: e.target.value })}
-                required
-                className="dash-input"
-                style={styles.input}
-              />
-            </div>
-
-            <div style={styles.fieldGroup}>
-              <label style={styles.label}>Communication Level</label>
-              <select
-                value={form.communication_level}
-                onChange={(e) =>
-                  setForm({ ...form, communication_level: e.target.value })
-                }
-                className="dash-input"
-                style={styles.select}
-              >
-                <option>Beginner</option>
-                <option>Intermediate</option>
-                <option>Advanced</option>
-              </select>
-            </div>
-
-            <div style={styles.fieldGroup}>
-              <label style={styles.label}>Symbol Size</label>
-              <select
-                value={form.symbol_size}
-                onChange={(e) => setForm({ ...form, symbol_size: e.target.value })}
-                className="dash-input"
-                style={styles.select}
-              >
-                <option>Small</option>
-                <option>Medium</option>
-                <option>Large</option>
-              </select>
-            </div>
-
-            <div style={styles.fieldGroup}>
-              <label style={styles.label}>Language</label>
-              <input
-                type="text"
-                value="English"
-                readOnly
-                disabled
-                style={{
-                  ...styles.input,
-                  backgroundColor: '#f1f5f9',
-                  color: '#64748b',
-                  cursor: 'not-allowed'
-                }}
-              />
-            </div>
+            {renderFields(form, setForm)}
 
             <div style={styles.bottomActionRow}>
               <div style={styles.formButtons}>
-                {editingId && (
-                  <button
-                    type="button"
-                    onClick={resetForm}
-                    className="dash-btn"
-                    style={styles.cancelBtn}
-                  >
-                    Cancel
-                  </button>
-                )}
                 <button
                   type="submit"
                   disabled={submitting}
                   className="dash-btn"
                   style={{
-                    ...(editingId ? styles.updateBtn : styles.addBtn),
+                    ...styles.addBtn,
                     opacity: submitting ? 0.7 : 1
                   }}
                 >
-                  {submitting
-                    ? 'Saving...'
-                    : editingId
-                    ? 'Save Changes'
-                    : '+ Add Student'}
+                  {submitting && !editingId ? 'Saving...' : '+ Add Student'}
                 </button>
               </div>
             </div>
           </form>
         </div>
+
+        {/* Edit Student Pop-up */}
+        {editingId && (
+          <dialog
+            ref={editDialog}
+            onClose={closeEdit}
+            aria-labelledby="edit-student-title"
+            className="edit-dialog"
+            style={styles.editDialog}
+          >
+            <div style={styles.sectionHeader}>
+              <h3 id="edit-student-title" style={styles.sectionTitle}>
+                Edit Student Profile
+              </h3>
+              <span style={styles.sectionHint}>
+                Change the details, then press Save Changes
+              </span>
+            </div>
+
+            <form onSubmit={handleSubmit} style={styles.formGrid}>
+              {renderFields(editForm, setEditForm)}
+
+              <div style={styles.bottomActionRow}>
+                <div style={styles.formButtons}>
+                  <button
+                    type="button"
+                    onClick={closeEdit}
+                    className="dash-btn"
+                    style={styles.cancelBtn}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="dash-btn"
+                    style={{ ...styles.updateBtn, opacity: submitting ? 0.7 : 1 }}
+                  >
+                    {submitting ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </dialog>
+        )}
 
         {/* Student List Card */}
         <div style={styles.tableCard}>
@@ -625,6 +667,17 @@ const styles = {
   sectionHint: {
     fontSize: '13px',
     color: '#64748b'
+  },
+  editDialog: {
+    width: 'min(560px, calc(100vw - 32px))',
+    maxHeight: 'calc(100vh - 32px)',
+    overflowY: 'auto',
+    boxSizing: 'border-box',
+    padding: '26px 28px',
+    border: 'none',
+    borderRadius: '20px',
+    backgroundColor: '#ffffff',
+    boxShadow: '0 24px 60px rgba(15, 23, 42, 0.28)'
   },
   formGrid: {
     display: 'flex',
