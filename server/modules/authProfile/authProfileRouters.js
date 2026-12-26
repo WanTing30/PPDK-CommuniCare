@@ -143,7 +143,6 @@ router.get('/students', async (req, res) => {
     const students = await db.sql`
       SELECT
         s.*,
-        c.audio_enabled,
         c.symbol_size,
         c.preferred_language
       FROM student_profile s
@@ -167,7 +166,6 @@ router.post('/students', verifyTeacherToken, async (req, res) => {
   const {
     communication_level,
     avatar_path,
-    audio_enabled,
     symbol_size,
     preferred_language
   } = req.body;
@@ -219,10 +217,9 @@ router.post('/students', verifyTeacherToken, async (req, res) => {
 
     await db.sql`
       INSERT INTO communication_preference
-        (student_id, audio_enabled, symbol_size, preferred_language)
+        (student_id, symbol_size, preferred_language)
       VALUES (
         ${studentId},
-        ${audio_enabled === false ? 0 : 1},
         ${symbol_size || 'Large'},
         ${preferred_language || 'English'}
       )
@@ -260,7 +257,6 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
 
   const {
     communication_level,
-    audio_enabled,
     symbol_size,
     preferred_language
   } = req.body;
@@ -323,7 +319,6 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
     await db.sql`
       UPDATE communication_preference
       SET
-        audio_enabled = ${audio_enabled ? 1 : 0},
         symbol_size = ${size},
         preferred_language = ${preferred_language}
       WHERE student_id = ${studentId}

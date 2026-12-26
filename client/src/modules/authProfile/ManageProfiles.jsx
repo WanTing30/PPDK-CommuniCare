@@ -10,7 +10,6 @@ export default function ManageProfiles() {
     name: '',
     age: '',
     communication_level: 'Beginner',
-    audio_enabled: true,
     symbol_size: 'Large',
     preferred_language: 'English'
   });
@@ -66,7 +65,6 @@ export default function ManageProfiles() {
       name: '',
       age: '',
       communication_level: 'Beginner',
-      audio_enabled: true,
       symbol_size: 'Large',
       preferred_language: 'English'
     });
@@ -101,7 +99,6 @@ export default function ManageProfiles() {
               name: payload.name,
               age: Number(payload.age),
               communication_level: payload.communication_level,
-              audio_enabled: payload.audio_enabled ? 1 : 0,
               symbol_size: payload.symbol_size,
               preferred_language: 'English'
             };
@@ -135,7 +132,6 @@ export default function ManageProfiles() {
       name: student.name,
       age: student.age || '',
       communication_level: student.communication_level || 'Beginner',
-      audio_enabled: Boolean(student.audio_enabled),
       symbol_size: student.symbol_size || 'Large',
       preferred_language: 'English'
     });
@@ -291,7 +287,7 @@ export default function ManageProfiles() {
               {editingId ? 'Edit Student Profile' : 'Add New Student Profile'}
             </h3>
             <span style={styles.sectionHint}>
-              Configure communication level, symbol size, and voice preferences
+              Configure communication level and symbol size
             </span>
           </div>
 
@@ -370,18 +366,6 @@ export default function ManageProfiles() {
             </div>
 
             <div style={styles.bottomActionRow}>
-              <label style={styles.checkboxLabel}>
-                <input
-                  type="checkbox"
-                  checked={form.audio_enabled}
-                  onChange={(e) =>
-                    setForm({ ...form, audio_enabled: e.target.checked })
-                  }
-                  style={styles.checkbox}
-                />
-                <span>Audio Voice Prompt Enabled</span>
-              </label>
-
               <div style={styles.formButtons}>
                 {editingId && (
                   <button
@@ -428,14 +412,13 @@ export default function ManageProfiles() {
                   <th style={styles.th}>Level</th>
                   <th style={styles.th}>Symbol Size</th>
                   <th style={styles.th}>Language</th>
-                  <th style={styles.th}>Audio</th>
-                  <th style={{ ...styles.th, textAlign: 'right' }}>Actions</th>
+                  <th style={styles.th}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {students.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={styles.emptyRow}>
+                    <td colSpan="6" style={styles.emptyRow}>
                       No students added yet. Use the form above to create a profile.
                     </td>
                   </tr>
@@ -456,15 +439,6 @@ export default function ManageProfiles() {
                           <span style={getLevelBadgeStyle(s.communication_level)}>{s.communication_level}</span>                      </td>
                       <td style={styles.td}>{s.symbol_size}</td>
                       <td style={styles.td}>English</td>
-                      <td style={styles.td}>
-                        <span
-                          style={
-                            s.audio_enabled ? styles.audioOnBadge : styles.audioOffBadge
-                          }
-                        >
-                          {s.audio_enabled ? 'Yes' : 'No'}
-                        </span>
-                      </td>
                       <td style={styles.tdActions}>
                         <button
                           type="button"
@@ -702,27 +676,12 @@ const styles = {
     width: '100%',
     display: 'flex',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     gap: '12px',
     marginTop: '6px',
     paddingTop: '14px',
     borderTop: '1px solid #f1f5f9'
-  },
-  checkboxLabel: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    fontSize: '13.5px',
-    fontWeight: '600',
-    color: '#334155',
-    cursor: 'pointer'
-  },
-  checkbox: {
-    width: '16px',
-    height: '16px',
-    accentColor: '#0f766e',
-    cursor: 'pointer'
   },
   formButtons: {
     display: 'flex',
@@ -779,7 +738,7 @@ const styles = {
   table: {
     width: '100%',
     borderCollapse: 'collapse',
-    textAlign: 'left'
+    textAlign: 'center'
   },
   theadRow: {
     backgroundColor: '#f8fafc',
@@ -817,28 +776,10 @@ const styles = {
     fontSize: '12px',
     fontWeight: '600'
   },
-  audioOnBadge: {
-    display: 'inline-block',
-    padding: '3px 10px',
-    borderRadius: '999px',
-    backgroundColor: '#ecfdf5',
-    color: '#059669',
-    fontSize: '12px',
-    fontWeight: '600'
-  },
-  audioOffBadge: {
-    display: 'inline-block',
-    padding: '3px 10px',
-    borderRadius: '999px',
-    backgroundColor: '#f1f5f9',
-    color: '#64748b',
-    fontSize: '12px',
-    fontWeight: '600'
-  },
   tdActions: {
     padding: '14px 20px',
     display: 'flex',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     gap: '8px'
   },
     editBtn: {
