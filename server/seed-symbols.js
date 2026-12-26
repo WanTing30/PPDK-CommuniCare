@@ -68,56 +68,85 @@ async function seedSymbols() {
     try {
         // Create categories if they do not exist
         for (const category of categories) {
-            await db.sql`
-                INSERT INTO symbol_category (category_name)
-                SELECT ${category}
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM symbol_category
-                    WHERE category_name = ${category}
-                )
-            `;
+            await db.execute({
+                sql: `
+                    INSERT INTO symbol_category (category_name)
+                    SELECT ?
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM symbol_category
+                        WHERE category_name = ?
+                    )
+                `,
+                args: [category, category]
+            });
         }
 
         // Insert symbols without reusing frontend IDs
         for (const symbol of symbols) {
-            const categoryResult = await db.sql`
-                SELECT category_id
-                FROM symbol_category
-                WHERE category_name = ${symbol.category}
-            `;
+            const categoryResult = await db.execute({
+                sql: `
+                    SELECT category_id
+                    FROM symbol_category
+                    WHERE category_name = ?
+                `,
+                args: [symbol.category]
+            });
 
-            const categoryId = categoryResult[0].category_id;
+            if (categoryResult.rows.length === 0) {
+                throw new Error(
+                    `Category not found: ${symbol.category}`
+                );
+            }
 
-            await db.sql`
-                INSERT INTO picture_symbol
-                    (category_id, symbol_name, image_path, emoji, level)
-                SELECT
-                    ${categoryId},
-                    ${symbol.name},
-                    ${symbol.image || ''},
-                    ${symbol.emoji || null},
-                    ${symbol.level}
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM picture_symbol
-                    WHERE symbol_name = ${symbol.name}
-                )
-            `;
+            const categoryId = categoryResult.rows[0].category_id;
+
+            await db.execute({
+                sql: `
+                    INSERT INTO picture_symbol
+                        (category_id, symbol_name, image_path, emoji, level)
+                    SELECT ?, ?, ?, ?, ?
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM picture_symbol
+                        WHERE symbol_name = ?
+                    )
+                `,
+                args: [
+                    categoryId,
+                    symbol.name,
+                    symbol.image || '',
+                    symbol.emoji || null,
+                    symbol.level,
+                    symbol.name
+                ]
+            });
         }
 
-        const result = await db.sql`
-            SELECT symbol_id, symbol_name, level, image_path, emoji
-            FROM picture_symbol
-            ORDER BY symbol_id
-        `;
+        const result = await db.execute({
+            sql: `
+                SELECT
+                    symbol_id,
+                    symbol_name,
+                    level,
+                    image_path,
+                    emoji
+                FROM picture_symbol
+                ORDER BY symbol_id
+            `,
+            args: []
+        });
 
         console.log('Symbols inserted successfully!');
-        console.log('Total symbols in database:', result.length);
-        console.log(result);
+        console.log('Total symbols in database:', result.rows.length);
+        console.log(result.rows);
 
     } catch (error) {
         console.error('Seeding failed:', error);
+        process.exitCode = 1;
+
     } finally {
-        db.close();
+        await db.close();
     }
 }
 

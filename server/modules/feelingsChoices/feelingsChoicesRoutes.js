@@ -1,3 +1,4 @@
+
 const express = require('express');
 const db = require('../../database');
 
@@ -6,6 +7,8 @@ const bank = require(
 );
 
 const router = express.Router();
+
+const query = (sql, args = []) => db.execute({ sql, args });
 
 router.post('/attempts', async (req, res) => {
   const {
@@ -76,13 +79,14 @@ router.post('/attempts', async (req, res) => {
 
   try {
     // Verify that the student exists
-    const student = await db.sql`
-      SELECT student_id
-      FROM student_profile
-      WHERE student_id = ${studentId}
-    `;
+    const student = await query(
+      `SELECT student_id
+       FROM student_profile
+       WHERE student_id = ?`,
+      [studentId]
+    );
 
-    if (student.length === 0) {
+    if (student.rows.length === 0) {
       return res.status(404).json({
         message: 'Student not found'
       });
@@ -98,23 +102,28 @@ router.post('/attempts', async (req, res) => {
       const question = response.question;
 
       // Retrieve actual activity and symbol IDs
-      const result = await db.sql`
-        SELECT
-          a.activity_id,
-          ps.symbol_id
-        FROM activity a
-        JOIN activity_option ao
-          ON a.activity_id = ao.activity_id
-        JOIN picture_symbol ps
-          ON ao.symbol_id = ps.symbol_id
-        WHERE a.activity_name = ${question.name}
-          AND a.activity_type = ${databaseType}
-          AND ps.symbol_name = ${response.selectedAnswer}
-        ORDER BY a.activity_id, ps.symbol_id
-        LIMIT 1
-      `;
+      const result = await query(
+        `SELECT
+           a.activity_id,
+           ps.symbol_id
+         FROM activity a
+         JOIN activity_option ao
+           ON a.activity_id = ao.activity_id
+         JOIN picture_symbol ps
+           ON ao.symbol_id = ps.symbol_id
+         WHERE a.activity_name = ?
+           AND a.activity_type = ?
+           AND ps.symbol_name = ?
+         ORDER BY a.activity_id, ps.symbol_id
+         LIMIT 1`,
+        [
+          question.name,
+          databaseType,
+          response.selectedAnswer
+        ]
+      );
 
-      if (result.length === 0) {
+      if (result.rows.length === 0) {
         return res.status(409).json({
           message: 'Activity data has not been configured'
         });
@@ -125,8 +134,8 @@ router.post('/attempts', async (req, res) => {
         : null;
 
       records.push({
-        activityId: result[0].activity_id,
-        symbolId: result[0].symbol_id,
+        activityId: result.rows[0].activity_id,
+        symbolId: result.rows[0].symbol_id,
         correct,
         responseId: `${attempt_id}:${question.code}`
       });
@@ -134,27 +143,28 @@ router.post('/attempts', async (req, res) => {
 
     // Save each question response
     for (const record of records) {
-      await db.sql`
-        INSERT INTO activity_attempt (
-          student_id,
-          activity_id,
-          selected_symbol_id,
-          is_correct,
-          score,
-          attempted_at,
-          client_response_id
-        )
-        VALUES (
-          ${studentId},
-          ${record.activityId},
-          ${record.symbolId},
-          ${record.correct},
-          ${record.correct},
-          ${completed_at},
-          ${record.responseId}
-        )
-        ON CONFLICT(client_response_id) DO NOTHING
-      `;
+      await query(
+        `INSERT INTO activity_attempt (
+           student_id,
+           activity_id,
+           selected_symbol_id,
+           is_correct,
+           score,
+           attempted_at,
+           client_response_id
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(client_response_id) DO NOTHING`,
+        [
+          studentId,
+          record.activityId,
+          record.symbolId,
+          record.correct,
+          record.correct,
+          completed_at,
+          record.responseId
+        ]
+      );
     }
 
     res.status(201).json({

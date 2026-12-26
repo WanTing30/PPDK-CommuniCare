@@ -1,3 +1,4 @@
+
 const REPORT_TABLE = `
   CREATE TABLE IF NOT EXISTS progress_report (
     report_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -31,19 +32,41 @@ const INDEXES = {
 };
 
 async function setup(db, apply) {
-  const rows = await db.sql("SELECT name FROM sqlite_master WHERE type IN ('table', 'index')");
-  const existing = new Set(rows.map((row) => row.name));
+  const result = await db.execute({
+    sql: `
+      SELECT name
+      FROM sqlite_master
+      WHERE type IN ('table', 'index')
+    `,
+    args: []
+  });
+
+  const existing = new Set(result.rows.map((row) => row.name));
   const changes = [];
 
-  if (!existing.has('progress_report')) changes.push(['progress_report', REPORT_TABLE]);
-  if (!existing.has('teacher_note')) changes.push(['teacher_note', NOTE_TABLE]);
+  if (!existing.has('progress_report')) {
+    changes.push(['progress_report', REPORT_TABLE]);
+  }
+
+  if (!existing.has('teacher_note')) {
+    changes.push(['teacher_note', NOTE_TABLE]);
+  }
+
   for (const [name, target] of Object.entries(INDEXES)) {
-    if (!existing.has(name)) changes.push([name, `CREATE INDEX IF NOT EXISTS ${name} ON ${target}`]);
+    if (!existing.has(name)) {
+      changes.push([
+        name,
+        `CREATE INDEX IF NOT EXISTS ${name} ON ${target}`
+      ]);
+    }
   }
 
   if (apply) {
-    for (const [, statement] of changes) await db.sql(statement);
+    for (const [, statement] of changes) {
+      await db.execute(statement);
+    }
   }
+
   return changes.map(([name]) => name);
 }
 
@@ -51,16 +74,27 @@ module.exports = { setup, NOTE_TABLE };
 
 if (require.main === module) {
   const apply = process.argv.includes('--apply');
+  const db = require('../../database');
 
-  setup(require('../../database'), apply)
-    .then((names) => {
-      if (names.length === 0) console.log('Everything is ready. No changes needed.');
-      else if (apply) console.log('Added:', names.join(', '));
-      else console.log('Missing:', names.join(', '), '\nRun again with --apply to add them.');
-      process.exit(0);
+  setup(db, apply)
+    .then(async (names) => {
+      if (names.length === 0) {
+        console.log('Everything is ready. No changes needed.');
+      } else if (apply) {
+        console.log('Added:', names.join(', '));
+      } else {
+        console.log(
+          'Missing:',
+          names.join(', '),
+          '\nRun again with --apply to add them.'
+        );
+      }
     })
     .catch((error) => {
       console.error('Setup failed:', error.message);
-      process.exit(1);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await db.close();
     });
 }

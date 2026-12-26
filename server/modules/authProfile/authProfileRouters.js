@@ -6,10 +6,17 @@ const db = require('../../database');
 const { verifyTeacherToken } = require('./authMiddleware');
 
 const router = express.Router();
+
 const VALID_LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const VALID_SIZES = ['Small', 'Medium', 'Large'];
 
-//Register a New Teacher Account
+// Helper for executing Turso queries
+const query = (sql, args = []) => {
+  return db.execute({ sql, args });
+};
+
+
+// Register a New Teacher Account
 router.post('/register', async (req, res) => {
   const cleanName = (req.body.name || '').trim();
   const cleanEmail = (req.body.email || '').trim().toLowerCase();
@@ -34,32 +41,34 @@ router.post('/register', async (req, res) => {
   }
 
   try {
-    const existingTeacher = await db.sql`
+    const existingTeacher = await query(`
       SELECT teacher_id
       FROM teacher
-      WHERE LOWER(email) = ${cleanEmail}
-    `;
+      WHERE LOWER(email) = ?
+    `, [cleanEmail]);
 
-    if (existingTeacher.length > 0) {
+    if (existingTeacher.rows.length > 0) {
       return res.status(409).json({
         message: 'An account with this email already exists'
       });
     }
+
     const hash = await bcrypt.hash(password, 10);
 
-    const result = await db.sql`
+    const result = await query(`
       INSERT INTO teacher (name, email, password_hash)
-      VALUES (${cleanName}, ${cleanEmail}, ${hash})
+      VALUES (?, ?, ?)
       RETURNING teacher_id
-    `;
+    `, [cleanName, cleanEmail, hash]);
 
     res.status(201).json({
       message: 'Teacher registered successfully',
-      teacher_id: result[0].teacher_id
+      teacher_id: result.rows[0].teacher_id
     });
 
   } catch (err) {
     console.error('Teacher registration failed:', err);
+
     res.status(500).json({
       message: 'Unable to register teacher account'
     });
@@ -67,7 +76,7 @@ router.post('/register', async (req, res) => {
 });
 
 
-//Teacher Login
+// Teacher Login
 router.post('/login', async (req, res) => {
   const cleanEmail = (req.body.email || '').trim().toLowerCase();
   const password = req.body.password || '';
@@ -79,13 +88,13 @@ router.post('/login', async (req, res) => {
   }
 
   try {
-    const result = await db.sql`
+    const result = await query(`
       SELECT *
       FROM teacher
-      WHERE LOWER(email) = ${cleanEmail}
-    `;
+      WHERE LOWER(email) = ?
+    `, [cleanEmail]);
 
-    const teacher = result[0];
+    const teacher = result.rows[0];
 
     if (!teacher) {
       return res.status(401).json({
@@ -106,6 +115,7 @@ router.post('/login', async (req, res) => {
 
     if (!process.env.JWT_SECRET) {
       console.error('JWT_SECRET is missing from .env');
+
       return res.status(500).json({
         message: 'Server authentication configuration error'
       });
@@ -132,15 +142,17 @@ router.post('/login', async (req, res) => {
 
   } catch (err) {
     console.error('Teacher login failed:', err);
-    res.status(500).json({ message: 'Unable to log in right now' });
+    res.status(500).json({
+      message: 'Unable to log in right now'
+    });
   }
 });
 
 
-//Get All Student Profiles + Preferences
+// Get All Student Profiles + Preferences
 router.get('/students', async (req, res) => {
   try {
-    const students = await db.sql`
+    const result = await query(`
       SELECT
         s.*,
         c.symbol_size,
@@ -148,17 +160,20 @@ router.get('/students', async (req, res) => {
       FROM student_profile s
       LEFT JOIN communication_preference c
         ON s.student_id = c.student_id
-    `;
+    `);
 
-    res.json(students);
+    res.json(result.rows.map(row => ({ ...row })));
 
   } catch (err) {
     console.error('Failed to fetch students:', err);
-    res.status(500).json({ message: 'Unable to load student profiles' });
+    res.status(500).json({
+      message: 'Unable to load student profiles'
+    });
   }
 });
 
-//Create Student Profile + Preferences
+
+// Create Student Profile + Preferences
 router.post('/students', verifyTeacherToken, async (req, res) => {
   const cleanName = (req.body.name || '').trim();
   const parsedAge = Number(req.body.age);
@@ -200,30 +215,31 @@ router.post('/students', verifyTeacherToken, async (req, res) => {
   let studentId;
 
   try {
-    const result = await db.sql`
+    const result = await query(`
       INSERT INTO student_profile
         (teacher_id, name, age, communication_level, avatar_path)
-      VALUES (
-        ${req.teacher.teacher_id},
-        ${cleanName},
-        ${parsedAge},
-        ${communication_level || 'Beginner'},
-        ${avatar_path || null}
-      )
+      VALUES (?, ?, ?, ?, ?)
       RETURNING student_id
-    `;
+    `, [
+      req.teacher.teacher_id,
+      cleanName,
+      parsedAge,
+      level,
+      avatar_path || null
+    ]);
 
-    studentId = result[0].student_id;
+    studentId = result.rows[0].student_id;
 
-    await db.sql`
+    await query(`
       INSERT INTO communication_preference
-        (student_id, symbol_size, preferred_language)
-      VALUES (
-        ${studentId},
-        ${symbol_size || 'Large'},
-        ${preferred_language || 'English'}
-      )
-    `;
+        (student_id, audio_enabled, symbol_size, preferred_language)
+      VALUES (?, ?, ?, ?)
+    `, [
+      studentId,
+      audio_enabled === false ? 0 : 1,
+      size,
+      preferred_language || 'English'
+    ]);
 
     res.status(201).json({
       message: 'Student profile created',
@@ -234,22 +250,25 @@ router.post('/students', verifyTeacherToken, async (req, res) => {
     // Compensate if preference creation fails
     if (studentId !== undefined) {
       try {
-        await db.sql`
+        await query(`
           DELETE FROM student_profile
-          WHERE student_id = ${studentId}
-        `;
+          WHERE student_id = ?
+        `, [studentId]);
+
       } catch (cleanupError) {
         console.error('Student cleanup failed:', cleanupError);
       }
     }
 
     console.error('Create student failed:', err);
-    res.status(500).json({ message: 'Unable to create student profile' });
+    res.status(500).json({
+      message: 'Unable to create student profile'
+    });
   }
 });
 
 
-//Update Student Profile + Preferences
+// Update Student Profile + Preferences
 router.put('/students/:id', verifyTeacherToken, async (req, res) => {
   const studentId = Number(req.params.id);
   const cleanName = (req.body.name || '').trim();
@@ -295,34 +314,40 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
   }
 
   try {
-    const existing = await db.sql`
+    const existing = await query(`
       SELECT student_id
       FROM student_profile
-      WHERE student_id = ${studentId}
-    `;
+      WHERE student_id = ?
+    `, [studentId]);
 
-    if (existing.length === 0) {
+    if (existing.rows.length === 0) {
       return res.status(404).json({
         message: 'Student profile not found'
       });
     }
 
-    await db.sql`
+    await query(`
       UPDATE student_profile
       SET
-        name = ${cleanName},
-        age = ${parsedAge},
-        communication_level = ${level}
-      WHERE student_id = ${studentId}
-    `;
+        name = ?,
+        age = ?,
+        communication_level = ?
+      WHERE student_id = ?
+    `, [cleanName, parsedAge, level, studentId]);
 
-    await db.sql`
+    await query(`
       UPDATE communication_preference
       SET
-        symbol_size = ${size},
-        preferred_language = ${preferred_language}
-      WHERE student_id = ${studentId}
-    `;
+        audio_enabled = ?,
+        symbol_size = ?,
+        preferred_language = ?
+      WHERE student_id = ?
+    `, [
+      audio_enabled ? 1 : 0,
+      size,
+      preferred_language || 'English',
+      studentId
+    ]);
 
     res.json({
       message: 'Student profile and preferences updated'
@@ -330,12 +355,14 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
 
   } catch (err) {
     console.error('Update student failed:', err);
-    res.status(500).json({ message: 'Unable to update student profile' });
+    res.status(500).json({
+      message: 'Unable to update student profile'
+    });
   }
 });
 
 
-//Delete Student Profile
+// Delete Student Profile
 router.delete('/students/:id', verifyTeacherToken, async (req, res) => {
   const studentId = Number(req.params.id);
 
@@ -346,27 +373,27 @@ router.delete('/students/:id', verifyTeacherToken, async (req, res) => {
   }
 
   try {
-    const existing = await db.sql`
+    const existing = await query(`
       SELECT student_id
       FROM student_profile
-      WHERE student_id = ${studentId}
-    `;
+      WHERE student_id = ?
+    `, [studentId]);
 
-    if (existing.length === 0) {
+    if (existing.rows.length === 0) {
       return res.status(404).json({
         message: 'Student profile not found'
       });
     }
 
-    await db.sql`
+    await query(`
       DELETE FROM communication_preference
-      WHERE student_id = ${studentId}
-    `;
+      WHERE student_id = ?
+    `, [studentId]);
 
-    await db.sql`
+    await query(`
       DELETE FROM student_profile
-      WHERE student_id = ${studentId}
-    `;
+      WHERE student_id = ?
+    `, [studentId]);
 
     res.json({
       message: 'Student profile deleted'
@@ -374,7 +401,9 @@ router.delete('/students/:id', verifyTeacherToken, async (req, res) => {
 
   } catch (err) {
     console.error('Delete student failed:', err);
-    res.status(500).json({ message: 'Unable to delete student profile' });
+    res.status(500).json({
+      message: 'Unable to delete student profile'
+    });
   }
 });
 

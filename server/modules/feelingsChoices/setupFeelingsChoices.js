@@ -1,26 +1,33 @@
+
 const db = require('../../database');
 
 const bank = require(
   '../../../client/src/modules/feelingsChoices/activityBank.json'
 );
 
+const query = (sql, args = []) =>
+  db.execute({ sql, args });
+
 async function setup() {
   // Check that the existing attempt table is available
-  const columns = await db.sql`
+  const columnsResult = await query(`
     PRAGMA table_info(activity_attempt)
-  `;
+  `);
+
+  const columns = columnsResult.rows;
 
   if (!columns.some(column => column.name === 'selected_symbol_id')) {
     throw new Error('Activity attempt schema does not match');
   }
 
   // Retrieve existing symbols from Module 4
-  const symbols = await db.sql`
+  const symbolsResult = await query(`
     SELECT symbol_id, symbol_name, image_path
     FROM picture_symbol
     ORDER BY symbol_id
-  `;
+  `);
 
+  const symbols = symbolsResult.rows;
   const symbolMap = {};
 
   for (const [name, asset] of Object.entries(bank.symbols)) {
@@ -46,17 +53,17 @@ async function setup() {
 
   // Add a unique identifier for offline synchronisation
   if (!columns.some(c => c.name === 'client_response_id')) {
-    await db.sql`
+    await query(`
       ALTER TABLE activity_attempt
       ADD COLUMN client_response_id TEXT
-    `;
+    `);
   }
 
-  await db.sql`
+  await query(`
     CREATE UNIQUE INDEX IF NOT EXISTS
       idx_activity_attempt_client_response_id
     ON activity_attempt(client_response_id)
-  `;
+  `);
 
   // Insert activities and their options
   for (const [mode, questions] of Object.entries(bank.activities)) {
@@ -66,62 +73,77 @@ async function setup() {
 
     for (const question of questions) {
 
-      let existing = await db.sql`
-        SELECT activity_id
-        FROM activity
-        WHERE activity_name = ${question.name}
-          AND activity_type = ${type}
-        ORDER BY activity_id
-        LIMIT 1
-      `;
+      let existingResult = await query(
+        `
+          SELECT activity_id
+          FROM activity
+          WHERE activity_name = ?
+            AND activity_type = ?
+          ORDER BY activity_id
+          LIMIT 1
+        `,
+        [question.name, type]
+      );
 
-      if (existing.length === 0) {
-        existing = await db.sql`
-          INSERT INTO activity (
-            activity_name,
-            activity_type,
-            instructions,
-            difficulty_level,
-            target_emotion,
-            question_text
-          )
-          VALUES (
-            ${question.name},
-            ${type},
-            'Tap a picture',
-            'Easy',
-            ${question.answer || null},
-            ${question.question}
-          )
-          RETURNING activity_id
-        `;
+      let activityId;
+
+      if (existingResult.rows.length === 0) {
+        const insertResult = await query(
+          `
+            INSERT INTO activity (
+              activity_name,
+              activity_type,
+              instructions,
+              difficulty_level,
+              target_emotion,
+              question_text
+            )
+            VALUES (?, ?, 'Tap a picture', 'Easy', ?, ?)
+            RETURNING activity_id
+          `,
+          [
+            question.name,
+            type,
+            question.answer || null,
+            question.question
+          ]
+        );
+
+        activityId = insertResult.rows[0].activity_id;
+      } else {
+        activityId = existingResult.rows[0].activity_id;
       }
-
-      const activityId = existing[0].activity_id;
 
       for (const label of question.options) {
         const symbolId = symbolMap[label];
+
         const correct = mode === 'feelings'
           ? Number(label === question.answer)
           : 0;
 
-        await db.sql`
-          INSERT INTO activity_option (
-            activity_id,
-            symbol_id,
-            is_correct
-          )
-          SELECT
-            ${activityId},
-            ${symbolId},
-            ${correct}
-          WHERE NOT EXISTS (
-            SELECT 1
-            FROM activity_option
-            WHERE activity_id = ${activityId}
-              AND symbol_id = ${symbolId}
-          )
-        `;
+        await query(
+          `
+            INSERT INTO activity_option (
+              activity_id,
+              symbol_id,
+              is_correct
+            )
+            SELECT ?, ?, ?
+            WHERE NOT EXISTS (
+              SELECT 1
+              FROM activity_option
+              WHERE activity_id = ?
+                AND symbol_id = ?
+            )
+          `,
+          [
+            activityId,
+            symbolId,
+            correct,
+            activityId,
+            symbolId
+          ]
+        );
       }
 
       console.log(`Ready: ${question.name}`);

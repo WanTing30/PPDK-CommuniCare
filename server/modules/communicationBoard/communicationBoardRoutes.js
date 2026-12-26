@@ -1,14 +1,21 @@
+
 const express = require('express');
 const db = require('../../database');
 
 const router = express.Router();
+
+// Helper for executing Turso queries
+const query = (sql, args = []) => {
+  return db.execute({ sql, args });
+};
+
 
 // 1. Get all communication board symbols
 router.get('/symbols', async (req, res) => {
   const studentId = Number(req.query.student_id) || 0;
 
   try {
-    const symbols = await db.sql`
+    const result = await query(`
       SELECT
         ps.symbol_id,
         COALESCE(p.custom_label, ps.symbol_name) AS symbol_name,
@@ -27,13 +34,14 @@ router.get('/symbols', async (req, res) => {
       LEFT JOIN audio_asset aa
         ON ps.audio_id = aa.audio_id
       LEFT JOIN personalised_symbol p
-        ON p.symbol_id = ps.symbol_id AND p.student_id = ${studentId}
+        ON p.symbol_id = ps.symbol_id
+        AND p.student_id = ?
       LEFT JOIN audio_asset pa
         ON p.custom_audio_id = pa.audio_id
       ORDER BY ps.symbol_id
-    `;
+    `, [studentId]);
 
-    res.json(symbols);
+    res.json(result.rows.map(row => ({ ...row })));
 
   } catch (err) {
     console.error('Failed to fetch symbols:', err);
@@ -57,32 +65,33 @@ router.post('/sessions', async (req, res) => {
   }
 
   try {
-    const student = await db.sql`
+    const student = await query(`
       SELECT student_id
       FROM student_profile
-      WHERE student_id = ${studentId}
-    `;
+      WHERE student_id = ?
+    `, [studentId]);
 
-    if (student.length === 0) {
+    if (student.rows.length === 0) {
       return res.status(404).json({
         message: 'Student not found'
       });
     }
 
-    const result = await db.sql`
+    const result = await query(`
       INSERT INTO communication_session
         (student_id, start_time)
       VALUES
-        (${studentId}, CURRENT_TIMESTAMP)
+        (?, CURRENT_TIMESTAMP)
       RETURNING session_id
-    `;
+    `, [studentId]);
 
     res.status(201).json({
       message: 'Communication session started',
-      session_id: result[0].session_id
+      session_id: result.rows[0].session_id
     });
 
   } catch (err) {
+    console.error('Failed to create session:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -103,49 +112,49 @@ router.post('/sessions/:id/selections', async (req, res) => {
   }
 
   try {
-    const session = await db.sql`
+    const session = await query(`
       SELECT session_id
       FROM communication_session
-      WHERE session_id = ${sessionId}
+      WHERE session_id = ?
         AND end_time IS NULL
-    `;
+    `, [sessionId]);
 
-    if (session.length === 0) {
+    if (session.rows.length === 0) {
       return res.status(404).json({
         message: 'Active session not found'
       });
     }
 
-    const symbol = await db.sql`
+    const symbol = await query(`
       SELECT symbol_id
       FROM picture_symbol
-      WHERE symbol_id = ${symbolId}
-    `;
+      WHERE symbol_id = ?
+    `, [symbolId]);
 
-    if (symbol.length === 0) {
+    if (symbol.rows.length === 0) {
       return res.status(404).json({
         message: 'Symbol not found'
       });
     }
 
-    const result = await db.sql`
+    const result = await query(`
       INSERT INTO symbol_selection
         (session_id, symbol_id, is_sentence_builder)
       VALUES
-        (${sessionId}, ${symbolId}, 1)
+        (?, ?, 1)
       RETURNING selection_id
-    `;
+    `, [sessionId, symbolId]);
 
     res.status(201).json({
       message: 'Symbol selection saved',
-      selection_id: result[0].selection_id
+      selection_id: result.rows[0].selection_id
     });
 
   } catch (err) {
+    console.error('Failed to save symbol selection:', err);
     res.status(500).json({ error: err.message });
   }
 });
-
 
 
 // 4. End a communication session
@@ -159,7 +168,6 @@ router.patch('/sessions/:id/end', async (req, res) => {
     });
   }
 
-  // Validate the supplied offline ending time
   if (
     requestedEndTime &&
     Number.isNaN(Date.parse(requestedEndTime))
@@ -170,34 +178,32 @@ router.patch('/sessions/:id/end', async (req, res) => {
   }
 
   try {
-    let result;
-
     if (requestedEndTime) {
       const endTime = new Date(requestedEndTime).toISOString();
 
-      result = await db.sql`
+      await query(`
         UPDATE communication_session
-        SET end_time = ${endTime}
-        WHERE session_id = ${sessionId}
+        SET end_time = ?
+        WHERE session_id = ?
           AND end_time IS NULL
-      `;
+      `, [endTime, sessionId]);
+
     } else {
-      // Normal online session ending
-      result = await db.sql`
+      await query(`
         UPDATE communication_session
         SET end_time = CURRENT_TIMESTAMP
-        WHERE session_id = ${sessionId}
+        WHERE session_id = ?
           AND end_time IS NULL
-      `;
+      `, [sessionId]);
     }
 
-    const session = await db.sql`
+    const session = await query(`
       SELECT session_id, end_time
       FROM communication_session
-      WHERE session_id = ${sessionId}
-    `;
+      WHERE session_id = ?
+    `, [sessionId]);
 
-    if (session.length === 0) {
+    if (session.rows.length === 0) {
       return res.status(404).json({
         message: 'Session not found'
       });
@@ -205,8 +211,8 @@ router.patch('/sessions/:id/end', async (req, res) => {
 
     res.json({
       message: 'Communication session ended',
-      session_id: session[0].session_id,
-      end_time: session[0].end_time
+      session_id: session.rows[0].session_id,
+      end_time: session.rows[0].end_time
     });
 
   } catch (err) {
@@ -219,6 +225,7 @@ router.patch('/sessions/:id/end', async (req, res) => {
   }
 });
 
+
 // 5. Get favourites for a student
 router.get('/favourites/:studentId', async (req, res) => {
   const studentId = Number(req.params.studentId);
@@ -230,13 +237,13 @@ router.get('/favourites/:studentId', async (req, res) => {
   }
 
   try {
-    const favourites = await db.sql`
+    const result = await query(`
       SELECT symbol_id
       FROM favourite_symbol
-      WHERE student_id = ${studentId}
-    `;
+      WHERE student_id = ?
+    `, [studentId]);
 
-    res.json(favourites);
+    res.json(result.rows.map(row => ({ ...row })));
 
   } catch (err) {
     console.error('Failed to retrieve favourites:', err);
@@ -260,11 +267,11 @@ router.put('/favourites', async (req, res) => {
   }
 
   try {
-    const result = await db.sql`
+    await query(`
       INSERT INTO favourite_symbol (student_id, symbol_id)
-      VALUES (${studentId}, ${symbolId})
+      VALUES (?, ?)
       ON CONFLICT (student_id, symbol_id) DO NOTHING
-    `;
+    `, [studentId, symbolId]);
 
     res.json({
       message: 'Favourite saved'
@@ -292,11 +299,11 @@ router.delete('/favourites/:studentId/:symbolId', async (req, res) => {
   }
 
   try {
-    await db.sql`
+    await query(`
       DELETE FROM favourite_symbol
-      WHERE student_id = ${studentId}
-        AND symbol_id = ${symbolId}
-    `;
+      WHERE student_id = ?
+        AND symbol_id = ?
+    `, [studentId, symbolId]);
 
     res.json({
       message: 'Favourite removed'
