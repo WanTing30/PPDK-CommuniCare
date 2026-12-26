@@ -155,7 +155,6 @@ router.get('/students', async (req, res) => {
     const result = await query(`
       SELECT
         s.*,
-        c.audio_enabled,
         c.symbol_size,
         c.preferred_language
       FROM student_profile s
@@ -182,7 +181,6 @@ router.post('/students', verifyTeacherToken, async (req, res) => {
   const {
     communication_level,
     avatar_path,
-    audio_enabled,
     symbol_size,
     preferred_language
   } = req.body;
@@ -278,7 +276,6 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
 
   const {
     communication_level,
-    audio_enabled,
     symbol_size,
     preferred_language
   } = req.body;

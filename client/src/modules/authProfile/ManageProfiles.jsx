@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+
+const EMPTY_FORM = {
+  name: '',
+  age: '',
+  communication_level: 'Beginner',
+  symbol_size: 'Large',
+  preferred_language: 'English'
+};
 
 export default function ManageProfiles() {
   const [students, setStudents] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    name: '',
-    age: '',
-    communication_level: 'Beginner',
-    audio_enabled: true,
-    symbol_size: 'Large',
-    preferred_language: 'English'
-  });
+  const [form, setForm] = useState(EMPTY_FORM); // add student card
+  const [editForm, setEditForm] = useState(EMPTY_FORM); // edit pop-up
+  const editDialog = useRef(null);
 
   const navigate = useNavigate();
   const token = localStorage.getItem('teacherToken');
@@ -60,21 +63,16 @@ export default function ManageProfiles() {
     fetchStudents();
   }, []);
 
-  const resetForm = () => {
-    setEditingId(null);
-    setForm({
-      name: '',
-      age: '',
-      communication_level: 'Beginner',
-      audio_enabled: true,
-      symbol_size: 'Large',
-      preferred_language: 'English'
-    });
-  };
+  useEffect(() => {
+    if (editingId) editDialog.current?.showModal();
+  }, [editingId]);
+
+  const closeEdit = () => setEditingId(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const cleanName = form.name.trim();
+    const values = editingId ? editForm : form;
+    const cleanName = values.name.trim();
     if (!cleanName) {
       alert('Student name cannot be empty.');
       return;
@@ -83,7 +81,7 @@ export default function ManageProfiles() {
     setSubmitting(true);
     try {
       const payload = {
-        ...form,
+        ...values,
         name: cleanName,
         preferred_language: 'English'
       };
@@ -101,7 +99,6 @@ export default function ManageProfiles() {
               name: payload.name,
               age: Number(payload.age),
               communication_level: payload.communication_level,
-              audio_enabled: payload.audio_enabled ? 1 : 0,
               symbol_size: payload.symbol_size,
               preferred_language: 'English'
             };
@@ -118,7 +115,8 @@ export default function ManageProfiles() {
           authHeaders
         );
       }
-      resetForm();
+      if (editingId) closeEdit();
+      else setForm(EMPTY_FORM);
       fetchStudents();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -131,11 +129,10 @@ export default function ManageProfiles() {
 
   const handleEditClick = (student) => {
     setEditingId(student.student_id);
-    setForm({
+    setEditForm({
       name: student.name,
       age: student.age || '',
       communication_level: student.communication_level || 'Beginner',
-      audio_enabled: Boolean(student.audio_enabled),
       symbol_size: student.symbol_size || 'Large',
       preferred_language: 'English'
     });
@@ -157,7 +154,6 @@ export default function ManageProfiles() {
       } catch {
         // ignore storage parse error
       }
-      if (editingId === id) resetForm();
       fetchStudents();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -173,6 +169,104 @@ export default function ManageProfiles() {
     localStorage.removeItem('progressMonitoringCache');
     navigate('/teacher/login');
   };
+
+  const getLevelBadgeStyle = (level) => {
+  if (level === 'Intermediate') {
+    return {
+      ...styles.levelBadge,
+      backgroundColor: '#eff6ff',
+      color: '#1d4ed8',
+      border: '1px solid #bfdbfe'
+    };
+  }
+  if (level === 'Advanced') {
+    return {
+      ...styles.levelBadge,
+      backgroundColor: '#f5f3ff',
+      color: '#6d28d9',
+      border: '1px solid #ddd6fe'
+    };
+  }
+  return styles.levelBadge; // Beginner = soft teal
+  };
+
+  // Same fields for the add card and the edit pop-up
+  const renderFields = (values, setValues) => (
+    <>
+      <div style={styles.fieldGroup}>
+        <label style={styles.label}>Student Name</label>
+        <input
+          placeholder="e.g. Aiman"
+          value={values.name}
+          onChange={(e) => setValues({ ...values, name: e.target.value })}
+          required
+          className="dash-input"
+          style={styles.input}
+        />
+      </div>
+
+      <div style={styles.fieldGroupSmall}>
+        <label style={styles.label}>Age</label>
+        <input
+          type="number"
+          min="1"
+          max="30"
+          placeholder="Age"
+          value={values.age}
+          onChange={(e) => setValues({ ...values, age: e.target.value })}
+          required
+          className="dash-input"
+          style={styles.input}
+        />
+      </div>
+
+      <div style={styles.fieldGroup}>
+        <label style={styles.label}>Communication Level</label>
+        <select
+          value={values.communication_level}
+          onChange={(e) =>
+            setValues({ ...values, communication_level: e.target.value })
+          }
+          className="dash-input"
+          style={styles.select}
+        >
+          <option>Beginner</option>
+          <option>Intermediate</option>
+          <option>Advanced</option>
+        </select>
+      </div>
+
+      <div style={styles.fieldGroup}>
+        <label style={styles.label}>Symbol Size</label>
+        <select
+          value={values.symbol_size}
+          onChange={(e) => setValues({ ...values, symbol_size: e.target.value })}
+          className="dash-input"
+          style={styles.select}
+        >
+          <option>Small</option>
+          <option>Medium</option>
+          <option>Large</option>
+        </select>
+      </div>
+
+      <div style={styles.fieldGroup}>
+        <label style={styles.label}>Language</label>
+        <input
+          type="text"
+          value="English"
+          readOnly
+          disabled
+          style={{
+            ...styles.input,
+            backgroundColor: '#f1f5f9',
+            color: '#64748b',
+            cursor: 'not-allowed'
+          }}
+        />
+      </div>
+    </>
+  );
 
   return (
     <div style={styles.pageWrapper}>
@@ -191,17 +285,25 @@ export default function ManageProfiles() {
           from { opacity: 0; transform: translateY(12px); }
           to { opacity: 1; transform: translateY(0); }
         }
+        .edit-dialog::backdrop {
+          background: rgba(15, 23, 42, 0.45);
+        }
         .dash-input:focus {
           border-color: #0f766e !important;
           background-color: #ffffff !important;
           box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
         }
         .dash-btn {
-          transition: all 0.2s ease;
+          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                      box-shadow 0.2s ease,
+                      filter 0.2s ease;
         }
         .dash-btn:hover:not(:disabled) {
-          transform: translateY(-1px);
+          transform: translateY(-1.5px);
           filter: brightness(1.04);
+        }
+        .dash-btn:active:not(:disabled) {
+          transform: scale(0.97);
         }
         .student-row {
           transition: background-color 0.18s ease;
@@ -260,134 +362,82 @@ export default function ManageProfiles() {
           </div>
         </div>
 
-        {/* Add / Edit Student Card */}
+        {/* Add Student Card */}
         <div style={styles.sectionCard}>
           <div style={styles.sectionHeader}>
             <h3 style={styles.sectionTitle}>
-              {editingId ? 'Edit Student Profile' : 'Add New Student Profile'}
+              Add New Student Profile
             </h3>
             <span style={styles.sectionHint}>
-              Configure communication level, symbol size, and voice preferences
+              Configure communication level and symbol size
             </span>
           </div>
 
           <form onSubmit={handleSubmit} style={styles.formGrid}>
-            <div style={styles.fieldGroup}>
-              <label style={styles.label}>Student Name</label>
-              <input
-                placeholder="e.g. Aiman"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                required
-                className="dash-input"
-                style={styles.input}
-              />
-            </div>
-
-            <div style={styles.fieldGroupSmall}>
-              <label style={styles.label}>Age</label>
-              <input
-                type="number"
-                min="1"
-                max="30"
-                placeholder="Age"
-                value={form.age}
-                onChange={(e) => setForm({ ...form, age: e.target.value })}
-                required
-                className="dash-input"
-                style={styles.input}
-              />
-            </div>
-
-            <div style={styles.fieldGroup}>
-              <label style={styles.label}>Communication Level</label>
-              <select
-                value={form.communication_level}
-                onChange={(e) =>
-                  setForm({ ...form, communication_level: e.target.value })
-                }
-                className="dash-input"
-                style={styles.select}
-              >
-                <option>Beginner</option>
-                <option>Intermediate</option>
-                <option>Advanced</option>
-              </select>
-            </div>
-
-            <div style={styles.fieldGroup}>
-              <label style={styles.label}>Symbol Size</label>
-              <select
-                value={form.symbol_size}
-                onChange={(e) => setForm({ ...form, symbol_size: e.target.value })}
-                className="dash-input"
-                style={styles.select}
-              >
-                <option>Small</option>
-                <option>Medium</option>
-                <option>Large</option>
-              </select>
-            </div>
-
-            <div style={styles.fieldGroup}>
-              <label style={styles.label}>Language</label>
-              <input
-                type="text"
-                value="English"
-                readOnly
-                disabled
-                style={{
-                  ...styles.input,
-                  backgroundColor: '#f1f5f9',
-                  color: '#64748b',
-                  cursor: 'not-allowed'
-                }}
-              />
-            </div>
+            {renderFields(form, setForm)}
 
             <div style={styles.bottomActionRow}>
-              <label style={styles.checkboxLabel}>
-                <input
-                  type="checkbox"
-                  checked={form.audio_enabled}
-                  onChange={(e) =>
-                    setForm({ ...form, audio_enabled: e.target.checked })
-                  }
-                  style={styles.checkbox}
-                />
-                <span>Audio Voice Prompt Enabled</span>
-              </label>
-
               <div style={styles.formButtons}>
-                {editingId && (
-                  <button
-                    type="button"
-                    onClick={resetForm}
-                    className="dash-btn"
-                    style={styles.cancelBtn}
-                  >
-                    Cancel
-                  </button>
-                )}
                 <button
                   type="submit"
                   disabled={submitting}
                   className="dash-btn"
                   style={{
-                    ...(editingId ? styles.updateBtn : styles.addBtn),
+                    ...styles.addBtn,
                     opacity: submitting ? 0.7 : 1
                   }}
                 >
-                  {submitting
-                    ? 'Saving...'
-                    : editingId
-                    ? 'Save Changes'
-                    : '+ Add Student'}
+                  {submitting && !editingId ? 'Saving...' : '+ Add Student'}
                 </button>
               </div>
             </div>
           </form>
         </div>
+
+        {/* Edit Student Pop-up */}
+        {editingId && (
+          <dialog
+            ref={editDialog}
+            onClose={closeEdit}
+            aria-labelledby="edit-student-title"
+            className="edit-dialog"
+            style={styles.editDialog}
+          >
+            <div style={styles.sectionHeader}>
+              <h3 id="edit-student-title" style={styles.sectionTitle}>
+                Edit Student Profile
+              </h3>
+              <span style={styles.sectionHint}>
+                Change the details, then press Save Changes
+              </span>
+            </div>
+
+            <form onSubmit={handleSubmit} style={styles.formGrid}>
+              {renderFields(editForm, setEditForm)}
+
+              <div style={styles.bottomActionRow}>
+                <div style={styles.formButtons}>
+                  <button
+                    type="button"
+                    onClick={closeEdit}
+                    className="dash-btn"
+                    style={styles.cancelBtn}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="dash-btn"
+                    style={{ ...styles.updateBtn, opacity: submitting ? 0.7 : 1 }}
+                  >
+                    {submitting ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </dialog>
+        )}
 
         {/* Student List Card */}
         <div style={styles.tableCard}>
@@ -404,14 +454,13 @@ export default function ManageProfiles() {
                   <th style={styles.th}>Level</th>
                   <th style={styles.th}>Symbol Size</th>
                   <th style={styles.th}>Language</th>
-                  <th style={styles.th}>Audio</th>
-                  <th style={{ ...styles.th, textAlign: 'right' }}>Actions</th>
+                  <th style={styles.th}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {students.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={styles.emptyRow}>
+                    <td colSpan="6" style={styles.emptyRow}>
                       No students added yet. Use the form above to create a profile.
                     </td>
                   </tr>
@@ -429,19 +478,9 @@ export default function ManageProfiles() {
                       <td style={styles.tdName}>{s.name}</td>
                       <td style={styles.td}>{s.age}</td>
                       <td style={styles.td}>
-                        <span style={styles.levelBadge}>{s.communication_level}</span>
-                      </td>
+                          <span style={getLevelBadgeStyle(s.communication_level)}>{s.communication_level}</span>                      </td>
                       <td style={styles.td}>{s.symbol_size}</td>
                       <td style={styles.td}>English</td>
-                      <td style={styles.td}>
-                        <span
-                          style={
-                            s.audio_enabled ? styles.audioOnBadge : styles.audioOffBadge
-                          }
-                        >
-                          {s.audio_enabled ? 'Yes' : 'No'}
-                        </span>
-                      </td>
                       <td style={styles.tdActions}>
                         <button
                           type="button"
@@ -473,38 +512,38 @@ export default function ManageProfiles() {
 }
 
 const styles = {
-  pageWrapper: {
+    pageWrapper: {
     position: 'relative',
     minHeight: '100vh',
     width: '100%',
     boxSizing: 'border-box',
     padding: '32px 24px 48px 24px',
     overflowX: 'hidden',
-    background: 'linear-gradient(135deg, #fdfbf7 0%, #f7efe2 50%, #f1e6d6 100%)',
-    fontFamily: "'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif"
+    background: 'linear-gradient(135deg, #f3f7f6 0%, #f8f5f0 50%, #eef4fa 100%)',
+    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif"
   },
   orbTopLeft: {
     position: 'fixed',
-    top: '-80px',
-    left: '-70px',
-    width: '360px',
-    height: '360px',
+    top: '-12%',
+    left: '-8%',
+    width: '520px',
+    height: '520px',
     borderRadius: '50%',
-    background:
-      'radial-gradient(circle, rgba(245, 215, 175, 0.45) 0%, rgba(245, 215, 175, 0) 70%)',
-    animation: 'floatGentle 10s ease-in-out infinite',
+    background: 'radial-gradient(circle, rgba(94, 234, 212, 0.30) 0%, rgba(94, 234, 212, 0) 70%)',
+    filter: 'blur(32px)',
+    animation: 'floatGentle 14s ease-in-out infinite',
     pointerEvents: 'none'
   },
   orbBottomRight: {
     position: 'fixed',
-    bottom: '-90px',
-    right: '-80px',
-    width: '400px',
-    height: '400px',
+    bottom: '-14%',
+    right: '-6%',
+    width: '540px',
+    height: '540px',
     borderRadius: '50%',
-    background:
-      'radial-gradient(circle, rgba(232, 198, 160, 0.38) 0%, rgba(232, 198, 160, 0) 70%)',
-    animation: 'floatGentle 12s ease-in-out infinite reverse',
+    background: 'radial-gradient(circle, rgba(253, 186, 116, 0.28) 0%, rgba(253, 186, 116, 0) 70%)',
+    filter: 'blur(32px)',
+    animation: 'floatGentle 16s ease-in-out infinite reverse',
     pointerEvents: 'none'
   },
   container: {
@@ -529,7 +568,7 @@ const styles = {
     backdropFilter: 'blur(12px)',
     WebkitBackdropFilter: 'blur(12px)',
     border: '1px solid rgba(255, 255, 255, 0.95)',
-    boxShadow: '0 12px 30px rgba(120, 95, 65, 0.08)'
+    boxShadow: '0 14px 34px rgba(15, 23, 42, 0.08)'
   },
   badge: {
     display: 'inline-block',
@@ -562,14 +601,17 @@ const styles = {
     alignItems: 'center',
     gap: '10px'
   },
-  progressBtn: {
+    progressBtn: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '6px',
     padding: '10px 16px',
-    borderRadius: '10px',
-    border: '1.5px solid #99f6e4',
-    backgroundColor: '#f0fdfa',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(20, 184, 166, 0.42)',
+    background: 'linear-gradient(135deg, rgba(240, 253, 250, 0.85), rgba(204, 251, 241, 0.45))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(15, 118, 110, 0.10)',
     color: '#0f766e',
     fontSize: '13.5px',
     fontWeight: '600',
@@ -580,24 +622,29 @@ const styles = {
     alignItems: 'center',
     gap: '6px',
     padding: '10px 16px',
-    borderRadius: '10px',
-    border: '1.5px solid #cbd5e1',
-    backgroundColor: '#faf8f5',
-    color: '#334155',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(59, 130, 246, 0.45)',
+    background: 'linear-gradient(135deg, rgba(239, 246, 255, 0.88), rgba(219, 234, 254, 0.50))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(37, 99, 235, 0.12)',
+    color: '#1d4ed8',
     fontSize: '13.5px',
     fontWeight: '600',
     cursor: 'pointer'
   },
   logoutBtn: {
     padding: '10px 18px',
-    borderRadius: '10px',
-    border: 'none',
-    backgroundColor: '#ef4444',
-    color: '#ffffff',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(239, 68, 68, 0.45)',
+    background: 'linear-gradient(135deg, rgba(254, 242, 242, 0.90), rgba(254, 202, 202, 0.52))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 12px rgba(239, 68, 68, 0.14)',
+    color: '#dc2626',
     fontSize: '13.5px',
-    fontWeight: '600',
-    cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(239, 68, 68, 0.22)'
+    fontWeight: '700',
+    cursor: 'pointer'
   },
   sectionCard: {
     padding: '24px 28px',
@@ -620,6 +667,17 @@ const styles = {
   sectionHint: {
     fontSize: '13px',
     color: '#64748b'
+  },
+  editDialog: {
+    width: 'min(560px, calc(100vw - 32px))',
+    maxHeight: 'calc(100vh - 32px)',
+    overflowY: 'auto',
+    boxSizing: 'border-box',
+    padding: '26px 28px',
+    border: 'none',
+    borderRadius: '20px',
+    backgroundColor: '#ffffff',
+    boxShadow: '0 24px 60px rgba(15, 23, 42, 0.28)'
   },
   formGrid: {
     display: 'flex',
@@ -671,63 +729,51 @@ const styles = {
     width: '100%',
     display: 'flex',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     gap: '12px',
     marginTop: '6px',
     paddingTop: '14px',
     borderTop: '1px solid #f1f5f9'
   },
-  checkboxLabel: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    fontSize: '13.5px',
-    fontWeight: '600',
-    color: '#334155',
-    cursor: 'pointer'
-  },
-  checkbox: {
-    width: '16px',
-    height: '16px',
-    accentColor: '#0f766e',
-    cursor: 'pointer'
-  },
   formButtons: {
     display: 'flex',
     gap: '10px'
   },
-  addBtn: {
-    padding: '10px 20px',
-    borderRadius: '10px',
-    border: 'none',
-    background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)',
-    color: '#ffffff',
+    addBtn: {
+    padding: '10px 22px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(16, 185, 129, 0.52)',
+    background: 'linear-gradient(135deg, rgba(209, 250, 229, 0.95), rgba(110, 231, 183, 0.58))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    color: '#065f46',
     fontSize: '14px',
-    fontWeight: '600',
+    fontWeight: '700',
     cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(15, 118, 110, 0.22)'
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 16px rgba(16, 185, 129, 0.18)'
   },
   updateBtn: {
-    padding: '10px 20px',
-    borderRadius: '10px',
-    border: 'none',
-    backgroundColor: '#0284c7',
+    padding: '10px 22px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(37, 99, 235, 0.35)',
+    background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.92), rgba(29, 78, 216, 0.96))',
     color: '#ffffff',
     fontSize: '14px',
     fontWeight: '600',
     cursor: 'pointer',
-    boxShadow: '0 4px 12px rgba(2, 132, 199, 0.22)'
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 6px 16px rgba(37, 99, 235, 0.24)'
   },
   cancelBtn: {
-    padding: '10px 16px',
-    borderRadius: '10px',
-    border: '1px solid #cbd5e1',
-    backgroundColor: '#f8fafc',
+    padding: '10px 18px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(148, 163, 184, 0.45)',
+    background: 'rgba(248, 250, 252, 0.85)',
     color: '#475569',
     fontSize: '14px',
     fontWeight: '600',
-    cursor: 'pointer'
+    cursor: 'pointer',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85)'
   },
   tableCard: {
     borderRadius: '20px',
@@ -745,7 +791,7 @@ const styles = {
   table: {
     width: '100%',
     borderCollapse: 'collapse',
-    textAlign: 'left'
+    textAlign: 'center'
   },
   theadRow: {
     backgroundColor: '#f8fafc',
@@ -783,48 +829,36 @@ const styles = {
     fontSize: '12px',
     fontWeight: '600'
   },
-  audioOnBadge: {
-    display: 'inline-block',
-    padding: '3px 10px',
-    borderRadius: '999px',
-    backgroundColor: '#ecfdf5',
-    color: '#059669',
-    fontSize: '12px',
-    fontWeight: '600'
-  },
-  audioOffBadge: {
-    display: 'inline-block',
-    padding: '3px 10px',
-    borderRadius: '999px',
-    backgroundColor: '#f1f5f9',
-    color: '#64748b',
-    fontSize: '12px',
-    fontWeight: '600'
-  },
   tdActions: {
     padding: '14px 20px',
     display: 'flex',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     gap: '8px'
   },
-  editBtn: {
-    padding: '6px 13px',
-    borderRadius: '8px',
-    border: 'none',
-    backgroundColor: '#f59e0b',
-    color: '#ffffff',
+    editBtn: {
+    padding: '6px 15px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(245, 158, 11, 0.48)',
+    background: 'linear-gradient(135deg, rgba(255, 251, 235, 0.90), rgba(253, 230, 138, 0.52))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(245, 158, 11, 0.14)',
+    color: '#b45309',
     fontSize: '13px',
-    fontWeight: '600',
+    fontWeight: '700',
     cursor: 'pointer'
   },
   deleteBtn: {
-    padding: '6px 13px',
-    borderRadius: '8px',
-    border: 'none',
-    backgroundColor: '#ef4444',
-    color: '#ffffff',
+    padding: '6px 15px',
+    borderRadius: '999px',
+    border: '1.5px solid rgba(239, 68, 68, 0.45)',
+    background: 'linear-gradient(135deg, rgba(254, 242, 242, 0.90), rgba(254, 202, 202, 0.52))',
+    backdropFilter: 'blur(10px)',
+    WebkitBackdropFilter: 'blur(10px)',
+    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 4px 10px rgba(239, 68, 68, 0.14)',
+    color: '#dc2626',
     fontSize: '13px',
-    fontWeight: '600',
+    fontWeight: '700',
     cursor: 'pointer'
   },
   emptyRow: {
