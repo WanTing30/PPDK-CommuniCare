@@ -24,14 +24,14 @@ Implements the **Three-Tier Architecture** from Assignment 1:
   3. `feelingsChoices` — *Learn Feelings* & *Make a Choice* activities with star rewards & offline sync.
   4. `mediaLibrary` — Symbol & category management, audio upload/recording & per-student personalisation.
   5. `progressMonitoring` — Class overview, pluggable progress metrics, history & PDF report generation.
-- **Data Tier (`server/config/database/` & `/uploads`):** SQLite Cloud relational database (`schema.sql`) and local file storage for symbol images and audio files.
+- **Data Tier (`server/config/database/` & `/uploads`):** Turso cloud SQLite database (`@libsql/client`, `schema.sql`) and local file storage for symbol images and audio files.
 
 ---
 
 ## 2. Quality Attributes Demonstrated
-1. **Usability & Accessibility:** Distraction-free Child Client, `>= 44px` touch targets, configurable symbol sizes (`Small`/`Medium`/`Large`), communication levels, audio toggle, and star rewards.
+1. **Usability & Accessibility:** Distraction-free Child Client, `>= 44px` touch targets, configurable symbol sizes (`Small`/`Medium`/`Large`), communication levels, always-on voice feedback and star rewards.
 2. **Modularity & Extensibility:** Decoupled 5-module structure; new progress metrics auto-load from `server/modules/progressMonitoring/metrics/` without editing core code (demo metric in `demo/symbolCategories.js`).
-3. **Fault Tolerance / Offline Resilience:** Caches profiles, symbols, and media locally; queues selections, favourites, and activity attempts offline and auto-syncs on reconnect.
+3. **Fault Tolerance / Offline Resilience:** Caches profiles, symbols, and media locally; queues selections, favourites and activity attempts offline and auto-syncs on reconnect.
 4. **Performance (`<100ms` Feedback):** Pre-warmed local TTS voices, preloaded audio blobs, cached images, and SQLite composite indexes for fast progress queries.
 5. **Security (RBAC):** Role-based access control separating Child routes from JWT-protected Teacher routes, password hashing (`bcryptjs`), input validation, and upload/path checks.
 
@@ -41,7 +41,7 @@ Implements the **Three-Tier Architecture** from Assignment 1:
 
 ### Prerequisites
 - Node.js v18+
-- SQLite Cloud database URL
+- Turso database URL and auth token
 
 ### Installation
 1. Install dependencies:
@@ -49,11 +49,12 @@ Implements the **Three-Tier Architecture** from Assignment 1:
    npm install
    npm install --prefix client
    ```
-2. Create a `.env` file in the project root (based on `.env.example` — never commit `.env`):
+2. Create a `.env` file in the project root:
    ```env
-   PORT=5000
-   JWT_SECRET=your_secret_key
-   DATABASE_URL=sqlitecloud://your-host:8860/your-database?apikey=your_api_key
+    PORT=5000
+    TURSO_DATABASE_URL=libsql://your-database.turso.io
+    TURSO_AUTH_TOKEN=your_turso_auth_token
+    JWT_SECRET=your_jwt_secret_key
    ```
 3. *(First-time database setup only)* Seed activity records and create performance indexes:
    ```bash
