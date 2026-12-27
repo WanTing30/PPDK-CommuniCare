@@ -236,7 +236,7 @@ router.post('/students', verifyTeacherToken, async (req, res) => {
       VALUES (?, ?, ?, ?)
     `, [
       studentId,
-      audio_enabled === false ? 0 : 1,
+      1,
       size,
       preferred_language || 'English'
     ]);
@@ -343,7 +343,7 @@ router.put('/students/:id', verifyTeacherToken, async (req, res) => {
         preferred_language = ?
       WHERE student_id = ?
     `, [
-      audio_enabled ? 1 : 0,
+      1,
       size,
       preferred_language || 'English',
       studentId
