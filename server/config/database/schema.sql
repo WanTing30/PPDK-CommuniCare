@@ -137,6 +137,11 @@ CREATE TABLE IF NOT EXISTS personalised_symbol (
     FOREIGN KEY (custom_audio_id) REFERENCES audio_asset(audio_id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS media_file (
+    file_path TEXT PRIMARY KEY,
+    data BLOB NOT NULL
+);
+
 -- ==========================================
 -- MODULE 5: Teacher Dashboard & Progress Monitoring
 -- ==========================================
