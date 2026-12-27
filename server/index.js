@@ -13,13 +13,13 @@ const feelingsChoicesRoutes = require('./modules/feelingsChoices/feelingsChoices
 const progressMonitoringRoutes = require('./modules/progressMonitoring/progressMonitoringRoutes');
 
 // Uploads folder
-const { UPLOADS_DIR } = require('./modules/mediaLibrary/mediaStorage');
+const { UPLOADS_DIR, sendFromDatabase } = require('./modules/mediaLibrary/mediaStorage');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
-app.use('/uploads', express.static(UPLOADS_DIR));
+app.use('/uploads', express.static(UPLOADS_DIR), sendFromDatabase);
 
 // Mount Module 1 API
 app.use('/api/auth-profile', authProfileRoutes);

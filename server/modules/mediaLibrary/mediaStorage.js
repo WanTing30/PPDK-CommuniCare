@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
+const db = require('../../database');
 
 const UPLOADS_DIR = path.resolve(__dirname, '../../../uploads');
 const MAX_FILE_SIZE_MB = 10;
@@ -53,14 +54,33 @@ const upload = multer({
     }
 });
 
+// copies the uploaded files into shared database, so every laptop can load them
+async function saveToDatabase(req) {
+    for (const file of Object.values(req.files || {}).flat()) {
+        await db.execute({
+            sql: 'INSERT INTO media_file (file_path, data) VALUES (?, ?)',
+            args: [getPublicPath(file), await fs.promises.readFile(file.path)]
+        });
+    }
+}
+
 //middleware - turns upload errors into clear messages
 function receiveMedia(...fieldNames) {
     const handler = upload.fields(fieldNames.map((name) => ({ name, maxCount: 1 })));
 
     return (req, res, next) => {
-        handler(req, res, (err) => {
+        handler(req, res, async (err) => {
             if (!err) {
                 req.body = req.body || {};
+                
+                try {
+                    await saveToDatabase(req);
+                } catch (error) {
+                    console.error('Failed to save the upload:', error);
+                    await removeRequestFiles(req);
+                    return res.status(500).json({ message: 'The file could not be saved. Please try again.' });
+                }
+
                 return next();
             }
 
@@ -91,9 +111,13 @@ async function removeFile(publicPath) {
     if (!fullPath. startsWith(UPLOADS_DIR + path.sep)) return;
 
     try {
-        await fs.promises.unlink(fullPath);
+        await fs.promises.rm(fullPath, { force: true });
+        await db.execute({
+            sql: 'DELETE FROM media_file WHERE file_path = ?',
+            args: [publicPath]
+        });
     } catch (err) {
-        if (err.code !== 'ENOENT') console.error('Failed to remove file:', err);
+        console.error('Failed to remove file:', err);
     }
 }
 
@@ -104,13 +128,32 @@ async function removeRequestFiles(req) {
     }
 }
 
+// sends an uploaded file that is not on this laptop yet. it is loaded from the database once, then kept in the uploads folder for the next time.
+async function sendFromDatabase(req, res, next) {
+    try {
+        const publicPath = `/uploads${req.path}`;
+        const { rows } = await db.execute({
+            sql: 'SELECT data FROM media_file WHERE file_path = ?',
+            args: [publicPath]
+        });
+        if (rows.length === 0) return next();
+
+        const fullPath = path.join(UPLOADS_DIR, req.path);
+        await fs.promises.writeFile(fullPath, Buffer.from(rows[0].data));
+        res.sendFile(fullPath);
+    } catch (err) {
+        next (err);
+    }
+}
+
 module.exports = {
     UPLOADS_DIR,
     receiveMedia,
     getFile,
     getPublicPath,
     removeFile,
-    removeRequestFiles
+    removeRequestFiles,
+    sendFromDatabase,
 };
 
 
