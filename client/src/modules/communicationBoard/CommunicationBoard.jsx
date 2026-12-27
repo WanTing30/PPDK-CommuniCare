@@ -19,6 +19,8 @@ import {
 
 import SortableItem from './components/SortableItem';
 
+import { audioPlayers, downloadSymbols, getSymbolsKey, keepAudio } from './offlineBoard';
+
 const AVATAR_THEMES = [
   'linear-gradient(135deg, #34d399 0%, #0d9488 100%)',
   'linear-gradient(135deg, #60a5fa 0%, #2563eb 100%)',
@@ -33,10 +35,6 @@ const getInitials = (name = '') => {
   if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
   return (parts[0][0] + parts[1][0]).toUpperCase();
 };
-
-// teacher audio is alrdy downloaded so. it is kept outside the component,
-// so it still plays offline after leaving the board and coming back
-const audioPlayers = new Map();
 
 function CommunicationBoard(){
   const [sessionId, setSessionId] = useState(null);
@@ -243,42 +241,17 @@ return () => {
 useEffect(() => {
   const fetchSymbols = async () => {
     const studentId = activeStudent?.student_id || '';
-    const CACHE_KEY = `communicationSymbols-${studentId}`;
-    const cachedSymbols = localStorage.getItem(CACHE_KEY);
-
+    const cachedSymbols = localStorage.getItem(getSymbolsKey(studentId));
+    
     if (cachedSymbols) {
       setSymbols(JSON.parse(cachedSymbols));
       setLoading(false);
     }
 
     try {
-      const response = await fetch(
-        `/api/communication-board/symbols?student_id=${studentId}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
+      const latestSymbols = await downloadSymbols(studentId);
 
-      if (!response.ok) {
-        throw new Error('Failed to fetch symbols');
-      }
-
-      const data = await response.json();
-
-      const formattedSymbols = data.map((symbol) => ({
-        id: symbol.symbol_id,
-        name: symbol.symbol_name,
-        image: symbol.image_path,
-        emoji: symbol.emoji,
-        level: symbol.level,
-        category: symbol.category_name,
-        audio: symbol.audio_path
-      }));
-
-      // only redraw the board if something has changed
-      const latestSymbols = JSON.stringify(formattedSymbols);
-      if (latestSymbols !== cachedSymbols) {
-        localStorage.setItem(CACHE_KEY, latestSymbols);
-        setSymbols(formattedSymbols);
-      }
+      if (JSON.stringify(latestSymbols) !== cachedSymbols) setSymbols(latestSymbols);
 
       console.log('Symbols are up to date.');
 
@@ -300,19 +273,7 @@ useEffect(() => {
 
 // Download teacher audio early so it plays immediately when a picture is tapped
 useEffect(() => {
-  symbols.filter((symbol) => symbol.audio).forEach(async (symbol) => {
-    if (audioPlayers.has(symbol.audio)) return;
-
-    try {
-      const response = await fetch (symbol.audio);
-      if (!response.ok) return;
-
-      const blob = await response.blob();
-      audioPlayers.set(symbol.audio, new Audio(URL.createObjectURL(blob)));
-    } catch {
-      console.warn('Audio not available, using text-to-speech:', symbol.name);
-    }
-  });
+  symbols.forEach((symbol) => keepAudio(symbol.audio));
 }, [symbols]);
 
 const speakText = (text) => {

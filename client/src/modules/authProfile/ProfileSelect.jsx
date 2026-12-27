@@ -1,6 +1,7 @@
 import React, { useEffect, useState} from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
+import { prepareAllBoards  } from '../communicationBoard/offlineBoard';
 
 // Apple-inspired curated soft-gradient avatar palette (unique per student)
 const AVATAR_THEMES = [
@@ -64,6 +65,7 @@ export default function ProfileSelect() {
         localStorage.setItem('cachedStudentsTime', nowStr);
         setLastSynced(nowStr);
         setIsOffline(false);
+        prepareAllBoards(res.data);
       } catch (err) {
         console.warn('Backend unreachable, loading cached student profiles.');
         const cached = localStorage.getItem('cachedStudents');
