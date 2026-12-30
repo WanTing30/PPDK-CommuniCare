@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { prepareAllBoards  } from '../communicationBoard/offlineBoard';
 
-// Apple-inspired curated soft-gradient avatar palette (unique per student)
+// Avatar background colours
 const AVATAR_THEMES = [
   {
     bg: 'linear-gradient(135deg, #34d399 0%, #0d9488 100%)',
@@ -191,7 +191,7 @@ export default function ProfileSelect() {
         }
       `}</style>
 
-      {/* Apple Sonoma-Style Soft Aurora Mesh Orbs */}
+      {/* background decoration */}
       <div style={styles.auroraMint} />
       <div style={styles.auroraPeach} />
       <div style={styles.auroraSky} />
