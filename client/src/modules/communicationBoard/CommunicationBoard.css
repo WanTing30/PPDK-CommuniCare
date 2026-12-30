@@ -439,7 +439,7 @@ body {
 .sentences-box {
   width: 100%;
   min-height: 65px;
-  max-height: 85px;
+  max-height: 135px;
 
   background: #f0fdfa;
   border: 1.5px dashed #99f6e4;
@@ -452,7 +452,7 @@ body {
   align-items: center;
   gap: 8px;
 
-  overflow: hidden;
+  overflow-y: auto;
   overflow-wrap: anywhere;
 }
 
@@ -1143,7 +1143,7 @@ button {
 
   .sentences-box {
     min-height: 55px;
-    max-height: 75px;
+    max-height: 115px;
     padding: 6px;
   }
 
