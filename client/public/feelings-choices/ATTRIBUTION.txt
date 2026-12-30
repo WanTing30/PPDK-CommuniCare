@@ -1,0 +1,9 @@
+﻿Activity menu pictograms:
+- learn-feelings.png
+- make-a-choice.png
+
+Author: Sergio Palao
+Owner: Government of Aragon, Spain
+Source: ARASAAC (https://arasaac.org)
+Licence: Creative Commons BY-NC-SA 4.0
+https://creativecommons.org/licenses/by-nc-sa/4.0/
