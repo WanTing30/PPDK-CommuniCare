@@ -313,7 +313,7 @@ export default function ManageProfiles() {
         }
       `}</style>
 
-      {/* Subtle Warm Beige Glow Orbs */}
+      {/* background decoration */}
       <div style={styles.orbTopLeft} />
       <div style={styles.orbBottomRight} />
 

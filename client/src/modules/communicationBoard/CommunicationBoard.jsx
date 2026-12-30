@@ -528,7 +528,7 @@ const queueOfflineSelection = (symbol) => {
 
   return (
     <div className="app">
-      {/* Soft Aurora Background Orbs (matches ProfileSelect) */}
+      {/* Background decoration */}
       <div className="aurora-orb aurora-mint" />
       <div className="aurora-orb aurora-peach" />
       <div className="aurora-orb aurora-sky" />

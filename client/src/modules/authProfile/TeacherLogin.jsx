@@ -103,7 +103,7 @@ export default function TeacherLogin() {
         }
       `}</style>
 
-      {/* Consistent Apple Sonoma Aurora Mesh Orbs */}
+      {/* Background decoration */}
       <div style={styles.auroraMint} />
       <div style={styles.auroraPeach} />
       <div style={styles.auroraSky} />
@@ -121,7 +121,7 @@ export default function TeacherLogin() {
       <main style={styles.mainStage}>
         <div style={styles.formCard}>
           <div style={styles.formHeader}>
-            {/* Clean Apple-Style Gradient Monogram Emblem (No Emoji) */}
+            {/* logo badge */}
             <div style={styles.emblemCircle}>
               <svg
                 width="26"
