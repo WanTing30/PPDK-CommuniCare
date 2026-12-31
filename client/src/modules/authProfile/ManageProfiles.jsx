@@ -19,11 +19,11 @@ export default function ManageProfiles() {
   const editDialog = useRef(null);
 
   const navigate = useNavigate();
-  const token = localStorage.getItem('teacherToken');
+  const token = sessionStorage.getItem('teacherToken');
 
-  let teacherName = localStorage.getItem('teacherName') || 'Teacher';
+  let teacherName = sessionStorage.getItem('teacherName') || 'Teacher';
   try {
-    const info = JSON.parse(localStorage.getItem('teacherInfo') || 'null');
+    const info = JSON.parse(sessionStorage.getItem('teacherInfo') || 'null');
     if (info?.name) teacherName = info.name;
   } catch (e) {
     // ignore parse error
@@ -35,10 +35,10 @@ export default function ManageProfiles() {
     const status = err.response?.status;
     if (status === 401 || status === 403) {
       alert('Your session has expired. Please log in again.');
-      localStorage.removeItem('teacherToken');
-      localStorage.removeItem('teacherName');
-      localStorage.removeItem('teacherInfo');
-      localStorage.removeItem('progressMonitoringCache');
+      sessionStorage.removeItem('teacherToken');
+      sessionStorage.removeItem('teacherName');
+      sessionStorage.removeItem('teacherInfo');
+      sessionStorage.removeItem('progressMonitoringCache');
       navigate('/teacher/login');
       return true;
     }
@@ -163,10 +163,10 @@ export default function ManageProfiles() {
   };
 
     const handleLogout = () => {
-    localStorage.removeItem('teacherToken');
-    localStorage.removeItem('teacherName');
-    localStorage.removeItem('teacherInfo');
-    localStorage.removeItem('progressMonitoringCache');
+    sessionStorage.removeItem('teacherToken');
+    sessionStorage.removeItem('teacherName');
+    sessionStorage.removeItem('teacherInfo');
+    sessionStorage.removeItem('progressMonitoringCache');
     navigate('/teacher/login');
   };
 

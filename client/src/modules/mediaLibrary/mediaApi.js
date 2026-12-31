@@ -2,7 +2,7 @@ const API_URL = '/api';
 
 // sends a request with the teacher token.
 export async function api(path, method = 'GET', body) {
-    const headers = { Authorization: `Bearer ${localStorage.getItem('teacherToken')}` };
+    const headers = { Authorization: `Bearer ${sessionStorage.getItem('teacherToken')}` };
     const isForm = body instanceof FormData;
 
     // browser sets the content-type of formdata by itself
