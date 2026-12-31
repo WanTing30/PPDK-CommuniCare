@@ -24,7 +24,11 @@ Implements the **Three-Tier Architecture** from Assignment 1:
   3. `feelingsChoices` — *Learn Feelings* & *Make a Choice* activities with star rewards & offline sync.
   4. `mediaLibrary` — Symbol & category management, audio upload/recording & per-student personalisation.
   5. `progressMonitoring` — Class overview, pluggable progress metrics, history & PDF report generation.
-- **Data Tier (`server/config/database/` & `/uploads`):** Turso cloud SQLite database (`@libsql/client`, `schema.sql`) and local file storage for symbol images and audio files.
+- **Data Tier (`server/config/database/`):** Turso cloud SQLite database (`@libsql/client`, `schema.sql`), which also stores uploaded symbol images and audio files. The server keeps a local copy in `/uploads`.
+
+### Changes from Assignment 1
+- **Tablet registration:** Assignment 1 planned to register and assign each tablet to a student. In this prototype, any tablet on the same network can open the app, and the student chooses their own profile.
+- **Database:** Uses Turso (cloud SQLite). Uploaded pictures and audio are stored there too, so every copy of the server can access them.
 
 ---
 
