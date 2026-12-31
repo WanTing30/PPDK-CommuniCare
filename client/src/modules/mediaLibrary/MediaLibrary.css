@@ -162,3 +162,12 @@ button.ml-audio-status { border: 0; font-family: inherit; cursor: pointer; }
 .ml-symbol-form .ml-pick-row input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; }
 .ml-pick-row img, .ml-pick-emoji { width: 32px; height: 32px; object-fit: contain; font-size: 24px; line-height: 32px; text-align: center; }
 .ml-pick-row small { margin-left: auto; }
+@media (min-width: 701px) and (min-height: 500px) {
+  .ml-page { padding: 20px 24px; }
+  .ml-container { gap: 16px; }
+  .ml-workspace { height: 95vh; min-height: 0; }
+  .ml-sidebar { overflow-y: auto; }
+  .ml-library-content { display: flex; min-height: 0; flex-direction: column; box-sizing: border-box; padding-bottom: 0; }
+  .ml-library-content > :last-child { flex: 1; min-height: 0; overflow-y: auto; padding: 3px 6px 20px 0; }
+  .ml-symbol-grid { align-content: start; }
+}
