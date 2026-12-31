@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom';
 
-function hasValidTeacherToken() {
+export function hasValidTeacherToken() {
   const token = localStorage.getItem('teacherToken');
   if (!token) return false;
 
