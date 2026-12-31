@@ -6,7 +6,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  config.headers.Authorization = `Bearer ${localStorage.getItem('teacherToken')}`;
+  config.headers.Authorization = `Bearer ${sessionStorage.getItem('teacherToken')}`;
   return config;
 });
 
@@ -16,12 +16,12 @@ const CACHE_KEY = 'progressMonitoringCache';
 
 function readCache() {
   try {
-    const cache = JSON.parse(localStorage.getItem(CACHE_KEY));
-    if (cache?.token === localStorage.getItem('teacherToken')) return cache;
+    const cache = JSON.parse(sessionStorage.getItem(CACHE_KEY));
+    if (cache?.token === sessionStorage.getItem('teacherToken')) return cache;
   } catch {
     // a damaged copy is the same as no copy
   }
-  return { token: localStorage.getItem('teacherToken'), entries: {} };
+  return { token: sessionStorage.getItem('teacherToken'), entries: {} };
 }
 
 export function getSaved(url) {
@@ -29,7 +29,7 @@ export function getSaved(url) {
 }
 
 export function clearProgressCache() {
-  localStorage.removeItem(CACHE_KEY);
+  sessionStorage.removeItem(CACHE_KEY);
 }
 
 export async function fetchAndSave(url) {
@@ -39,7 +39,7 @@ export async function fetchAndSave(url) {
   const cache = readCache();
   cache.entries[url] = entry;
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify(cache));
   } catch {
     clearProgressCache(); // storage is full: the page still works, only without a copy
   }
@@ -73,5 +73,5 @@ export async function downloadReport(student, days) {
 
 export function logout() {
   clearProgressCache();
-  ['teacherToken', 'teacherName', 'teacherInfo'].forEach((key) => localStorage.removeItem(key));
+  ['teacherToken', 'teacherName', 'teacherInfo'].forEach((key) => sessionStorage.removeItem(key));
 }

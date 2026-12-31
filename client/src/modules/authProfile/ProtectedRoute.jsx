@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 
 export function hasValidTeacherToken() {
-  const token = localStorage.getItem('teacherToken');
+  const token = sessionStorage.getItem('teacherToken');
   if (!token) return false;
 
   try {
@@ -23,10 +23,10 @@ export function hasValidTeacherToken() {
 
 export default function ProtectedRoute({ children }) {
   if (!hasValidTeacherToken()) {
-    localStorage.removeItem('teacherToken');
-    localStorage.removeItem('teacherName');
-    localStorage.removeItem('teacherInfo');
-    localStorage.removeItem('progressMonitoringCache');
+    sessionStorage.removeItem('teacherToken');
+    sessionStorage.removeItem('teacherName');
+    sessionStorage.removeItem('teacherInfo');
+    sessionStorage.removeItem('progressMonitoringCache');
     return <Navigate to="/teacher/login" replace />;
   }
   return children;

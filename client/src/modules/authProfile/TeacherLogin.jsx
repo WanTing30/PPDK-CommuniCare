@@ -36,10 +36,10 @@ export default function TeacherLogin() {
           email,
           password,
         });
-        localStorage.setItem('teacherToken', res.data.token);
-        localStorage.setItem('teacherInfo', JSON.stringify(res.data.teacher));
+        sessionStorage.setItem('teacherToken', res.data.token);
+        sessionStorage.setItem('teacherInfo', JSON.stringify(res.data.teacher));
         if (res.data.teacher?.name) {
-          localStorage.setItem('teacherName', res.data.teacher.name);
+          sessionStorage.setItem('teacherName', res.data.teacher.name);
         }
         navigate('/teacher/profiles');
       }

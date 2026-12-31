@@ -18,8 +18,8 @@ const VIEWS = {
 
 function getTeacherName() {
   try {
-    const info = JSON.parse(localStorage.getItem('teacherInfo') || 'null');
-    return info?.name || localStorage.getItem('teacherName') || 'Teacher';
+    const info = JSON.parse(sessionStorage.getItem('teacherInfo') || 'null');
+    return info?.name || sessionStorage.getItem('teacherName') || 'Teacher';
   } catch {
     return 'Teacher';
   }
@@ -94,7 +94,7 @@ export default function MediaLibrary() {
   };
 
   const handleLogout = () => {
-    ['teacherToken', 'teacherName', 'teacherInfo'].forEach((key) => localStorage.removeItem(key));
+    ['teacherToken', 'teacherName', 'teacherInfo'].forEach((key) => sessionStorage.removeItem(key));
     navigate('/teacher/login');
   };
 
