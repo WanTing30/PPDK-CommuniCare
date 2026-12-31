@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, Navigate } from 'react-router-dom';
 import axios from 'axios';
+import { hasValidTeacherToken } from './ProtectedRoute';
 
 export default function TeacherLogin() {
   const [isRegister, setIsRegister] = useState(false);
@@ -12,6 +13,7 @@ export default function TeacherLogin() {
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  if (hasValidTeacherToken()) return <Navigate to="/teacher/profiles" replace />;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
