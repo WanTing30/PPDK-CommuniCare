@@ -1297,3 +1297,8 @@ button {
 /* Bigger touch targets for children (at least 44px) */
 .speak-btn, .clear-btn, .nav-back-link, .nav-activity-link, .category { min-height: 44px; }
 .symbol-card .favourite-btn, .sentence-item button { width: 44px; height: 44px; font-size: 22px; }
+
+/* The page scrolls a little: at the bottom, only the sentence and picture cards are visible */
+.app { height: auto; min-height: 100vh; min-height: 100dvh; }
+.app .hero-header { margin-bottom: 16px; }
+.app .container { flex: none; height: calc(100vh - 28px); height: calc(100dvh - 28px); }
